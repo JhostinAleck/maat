@@ -24,6 +24,7 @@ maat-trust                gate evaluation; pure and fail-closed
 maat-policy               TOML policy documents, layered resolution, weakening detection; pure
 maat-protocol             plugin protocol messages (VerifyRequest, VerifyResponse)
 maat-plugin-architecture  import boundaries between layers for JS/TS, using oxc
+maat-plugin-command       runs a declared command, such as a test suite, as tested evidence
 maat-features             feature map: documents, verifiable anchors, status, and the features plugin
 maat-engine               workspace loading, git subject, plugin host, evidence store, check and gate
 maat-cli                  the `maat` binary

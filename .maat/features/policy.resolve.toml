@@ -6,6 +6,8 @@ owner = "maat-core"
 risk = "critical"
 actors = ["agent", "ci", "developer"]
 
+rules = ["tests.rust"]
+
 [anchors]
 files = ["crates/maat-policy/src/resolve.rs", "crates/maat-policy/src/weakening.rs"]
 tests = ["crates/maat-policy/tests/resolve.rs"]

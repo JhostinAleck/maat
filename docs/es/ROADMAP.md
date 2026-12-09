@@ -33,7 +33,8 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 ## 2. Mapa de features y UI (en curso)
 
 - Hecho: `.maat/features/*.toml` con anclas verificables (archivos, pruebas, texto, máquinas, dependencias y reglas), el plugin `features`, `maat feature list` y `maat feature inspect`, y el mapa de features del propio MAAT. Ver [FEATURE_MAP.md](FEATURE_MAP.md).
-- Siguiente: un plugin `tests` que ejecute comandos de prueba y registre evidencia `tested`, para que las features puedan quedar `verified` a partir de sus propias pruebas.
+- Hecho: el plugin `command` ejecuta suites de pruebas y registra evidencia `tested`. Las features del propio MAAT quedan `verified` gracias a sus pruebas de Rust y de la UI.
+- Siguiente: `maat ui`, un servidor local con la UI embebida que muestra el mapa de features, cada feature y el estado de los gates.
 - `maat ui`: servidor local con la UI embebida (mapa de features, detalle y estado de gates).
 - Servidor MCP para agentes.
 

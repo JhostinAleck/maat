@@ -792,6 +792,7 @@ dependencies = [
  "jsonschema",
  "maat-engine",
  "maat-plugin-architecture",
+ "maat-plugin-command",
  "schemars",
  "serde",
  "serde_json",
@@ -854,6 +855,17 @@ dependencies = [
  "oxc_allocator",
  "oxc_parser",
  "oxc_span",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "maat-plugin-command"
+version = "0.1.0"
+dependencies = [
+ "maat-domain",
+ "maat-protocol",
  "serde",
  "serde_json",
  "tempfile",

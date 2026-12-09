@@ -59,3 +59,26 @@ Configuration of `maat plugin exec architecture`:
 | `ignore_dynamic_imports` | When `false` (default), `import()` with a computed specifier makes the result `unknown`. |
 
 It parses `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files with oxc, respects `.gitignore`, and checks static imports, re-exports and literal dynamic imports. Relative specifiers resolve to files, including `.js` → `.ts` and `index` files. Files that do not parse make the result `unknown`. Not supported yet: `require()`, and path aliases from `tsconfig.json`.
+
+## The command plugin
+
+`maat plugin exec command` runs a declared command, typically a test suite, and records `tested` evidence:
+
+```toml
+[plugins.command]
+command = ["maat", "plugin", "exec", "command"]
+timeout_ms = 1800000
+
+[rules."tests.ui"]
+plugin = "command"
+requirement = "mandatory"
+config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
+```
+
+| Key | Meaning |
+|---|---|
+| `run` | Program and arguments. Not interpreted by a shell. On Windows, `PATHEXT` resolves names such as `pnpm` to `pnpm.cmd`. |
+| `cwd` | Working directory relative to the repository root; it cannot leave the repository. |
+| `timeout_ms` | Defaults to 10 minutes. Keep the plugin's own `timeout_ms` larger. |
+
+Exit code 0 is `passed`; any other code is `failed`, with the last 40 lines of output in the diagnostic. A command that cannot start or times out is `error`. The command runs with the host's cleared environment, so tools must be reachable through `PATH`.

@@ -7,6 +7,8 @@ risk = "medium"
 actors = ["ci"]
 depends_on = ["gate.evaluate"]
 
+rules = ["tests.rust"]
+
 [anchors]
 files = ["crates/maat-engine/src/sarif.rs"]
 tests = ["crates/maat-cli/tests/fixtures/sarif-schema-2.1.0.json"]

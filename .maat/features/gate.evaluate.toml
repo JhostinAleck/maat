@@ -7,6 +7,8 @@ risk = "critical"
 actors = ["agent", "ci", "developer"]
 depends_on = ["policy.resolve"]
 
+rules = ["tests.rust"]
+
 [anchors]
 files = ["crates/maat-trust/src/lib.rs", "crates/maat-engine/src/gate.rs"]
 tests = ["crates/maat-trust/tests/properties.rs"]

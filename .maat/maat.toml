@@ -8,6 +8,22 @@ timeout_ms = 60000
 [plugins.features]
 command = ["maat", "plugin", "exec", "features"]
 
+[plugins.command]
+command = ["maat", "plugin", "exec", "command"]
+timeout_ms = 1800000
+
+[rules."tests.rust"]
+plugin = "command"
+requirement = "mandatory"
+locked = true
+config = { run = ["cargo", "test", "--workspace", "--locked", "--quiet"], timeout_ms = 1500000 }
+
+[rules."tests.ui"]
+plugin = "command"
+requirement = "mandatory"
+locked = true
+config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -33,8 +49,8 @@ shell = ["contracts", "i18n", "views"]
 contracts = ["react", "react-dom"]
 
 [gates.merge]
-require = ["architecture.ui-layers", "features.anchors"]
+require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui"]
 
 [hooks]
 "commit.before" = ["architecture.ui-layers", "features.anchors"]
-"merge.before" = ["architecture.ui-layers", "features.anchors"]
+"merge.before" = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui"]

@@ -33,7 +33,8 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 ## 2. Feature map and UI (in progress)
 
 - Done: `.maat/features/*.toml` with verifiable anchors (files, tests, text, machines, dependencies, rules), the `features` plugin, `maat feature list` and `maat feature inspect`, and MAAT's own feature map. See [FEATURE_MAP.md](FEATURE_MAP.md).
-- Next: a `tests` plugin that runs test commands and records `tested` evidence, so features can become `verified` from their own tests.
+- Done: the `command` plugin runs test suites and records `tested` evidence. MAAT's own features are `verified` by its Rust and UI tests.
+- Next: `maat ui`, a local server with the embedded UI showing the feature map, each feature and gate status.
 - `maat ui`: local server with the embedded UI (feature map, detail and gate status).
 - MCP server for agents.
 

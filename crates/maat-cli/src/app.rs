@@ -96,7 +96,7 @@ enum PluginCommand {
         about = "Run a bundled plugin: reads a VerifyRequest on stdin, writes a VerifyResponse"
     )]
     Exec {
-        #[arg(value_parser = ["architecture", "features"])]
+        #[arg(value_parser = ["architecture", "command", "features"])]
         name: String,
     },
 }
@@ -337,10 +337,10 @@ fn run_bundled_plugin(name: &str) -> Result<u8> {
     let mut input = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
     let request: VerifyRequest = serde_json::from_str(&input).context("invalid VerifyRequest")?;
-    let response = if name == "features" {
-        maat_engine::feature::verify(&request)
-    } else {
-        maat_plugin_architecture::verify(&request)
+    let response = match name {
+        "features" => maat_engine::feature::verify(&request),
+        "command" => maat_plugin_command::verify(&request),
+        _ => maat_plugin_architecture::verify(&request),
     };
     std::io::stdout()
         .lock()
