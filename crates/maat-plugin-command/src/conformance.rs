@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use maat_domain::{Assurance, Diagnostic, Location, Outcome, Scope, Severity};
-use maat_machines::{Edge, Properties, analyze};
+use maat_machines::{Edge, Properties, active_part, analyze};
 use maat_protocol::{PROTOCOL_VERSION, VerifyRequest, VerifyResponse};
 use serde::Deserialize;
 
@@ -34,12 +34,16 @@ struct Config {
     min_coverage: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Step {
     pub machine: String,
     pub from: String,
     pub event: String,
     pub to: String,
+    #[serde(default)]
+    pub session: Option<String>,
+    #[serde(skip)]
+    pub run: String,
 }
 
 fn respond(outcome: Outcome, scope: Scope, diagnostics: Vec<Diagnostic>) -> VerifyResponse {
@@ -93,16 +97,17 @@ fn automatic(edge: &Edge) -> bool {
     edge.event == "always" || edge.event == "done"
 }
 
-pub fn explain(edges: &[Edge], step: &Step) -> Option<Vec<Edge>> {
+pub fn advance(edges: &[Edge], node: &str, step: &Step) -> Vec<(String, Vec<Edge>)> {
+    let mut out = Vec::new();
     for first in edges
         .iter()
-        .filter(|e| e.from == step.from && event_matches(&e.event, &step.event))
+        .filter(|e| e.from == node && event_matches(&e.event, &step.event))
     {
         let mut queue = VecDeque::from([(first.to.clone(), vec![first.clone()])]);
         let mut seen = BTreeSet::from([first.to.clone()]);
         while let Some((state, path)) = queue.pop_front() {
-            if state == step.to {
-                return Some(path);
+            if active_part(&state) == step.to {
+                out.push((state.clone(), path.clone()));
             }
             for next in edges.iter().filter(|e| e.from == state && automatic(e)) {
                 if seen.insert(next.to.clone()) {
@@ -113,7 +118,40 @@ pub fn explain(edges: &[Edge], step: &Step) -> Option<Vec<Edge>> {
             }
         }
     }
-    None
+    out
+}
+
+fn nodes_named(edges: &[Edge], active: &str) -> BTreeSet<String> {
+    edges
+        .iter()
+        .flat_map(|e| [&e.from, &e.to])
+        .filter(|n| active_part(n) == active)
+        .cloned()
+        .collect()
+}
+
+pub fn follow(edges: &[Edge], run: &[&Step]) -> (BTreeSet<Edge>, Vec<Step>) {
+    let mut covered = BTreeSet::new();
+    let mut violations = Vec::new();
+    let Some(first) = run.first() else {
+        return (covered, violations);
+    };
+    let mut current = nodes_named(edges, &first.from);
+    for step in run {
+        let mut next = BTreeSet::new();
+        for node in &current {
+            for (end, path) in advance(edges, node, step) {
+                covered.extend(path);
+                next.insert(end);
+            }
+        }
+        if next.is_empty() {
+            violations.push((*step).clone());
+            next = nodes_named(edges, &step.to);
+        }
+        current = next;
+    }
+    (covered, violations)
 }
 
 fn read_steps(dir: &Path) -> (Vec<Step>, usize) {
@@ -130,9 +168,15 @@ fn read_steps(dir: &Path) -> (Vec<Step>, usize) {
     files.sort();
     for file in files {
         let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let name = file
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
             match serde_json::from_str::<Step>(line) {
-                Ok(step) => steps.push(step),
+                Ok(mut step) => {
+                    step.run = format!("{name}#{}", step.session.as_deref().unwrap_or(""));
+                    steps.push(step);
+                }
                 Err(_) => malformed += 1,
             }
         }
@@ -140,11 +184,22 @@ fn read_steps(dir: &Path) -> (Vec<Step>, usize) {
     (steps, malformed)
 }
 
-fn trace_dir() -> std::path::PathBuf {
+static NEXT_TRACE_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn trace_dir() -> std::io::Result<std::path::PathBuf> {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("maat-trace-{}-{nanos}", std::process::id()))
+    loop {
+        let n = NEXT_TRACE_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("maat-trace-{}-{nanos}-{n}", std::process::id()));
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 pub fn verify(request: &VerifyRequest) -> VerifyResponse {
@@ -190,7 +245,10 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
         }
     };
 
-    let dir = trace_dir();
+    let dir = match trace_dir() {
+        Ok(dir) => dir,
+        Err(e) => return error(scope, format!("cannot create a trace directory: {e}")),
+    };
     let mut env = vec![(TRACE_DIR_ENV.to_owned(), dir.clone().into_os_string())];
     if let Ok(exe) = std::env::current_exe() {
         env.push((MAAT_BIN_ENV.to_owned(), exe.into_os_string()));
@@ -267,23 +325,23 @@ fn judge(
         return respond(Outcome::Unknown, scope, diagnostics);
     }
 
+    let mut runs: std::collections::BTreeMap<&str, Vec<&Step>> = std::collections::BTreeMap::new();
+    for step in &observed {
+        runs.entry(step.run.as_str()).or_default().push(step);
+    }
     let mut covered = BTreeSet::new();
     let mut violations = BTreeSet::new();
-    for step in &observed {
-        match explain(edges, step) {
-            Some(path) => covered.extend(path),
-            None => {
-                violations.insert((*step).clone());
-            }
-        }
+    for run in runs.values() {
+        let (c, v) = follow(edges, run);
+        covered.extend(c);
+        violations.extend(v.into_iter().map(|s| (s.from, s.event, s.to)));
     }
-    for v in violations.iter().take(MAX_REPORTED) {
+    for (from, event, to) in violations.iter().take(MAX_REPORTED) {
         let mut d = at(
             file,
             Severity::Error,
             format!(
-                "the app went from `{}` to `{}` on `{}`, which the model does not allow",
-                v.from, v.to, v.event
+                "the app went from `{from}` to `{to}` on `{event}`, which the model does not allow"
             ),
         );
         d.help = Some("Either the implementation diverges from the model, or the model is missing this transition.".into());

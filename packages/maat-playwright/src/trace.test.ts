@@ -32,10 +32,11 @@ test("the inspector records transitions with real XState event names", async () 
   const actor = createActor(machine, { inspect: maatInspector((s) => steps.push(s)) }).start();
   actor.send({ type: "GO" });
   await waitFor(actor, (s) => s.status === "done");
-  expect(steps).toEqual([
+  expect(steps).toMatchObject([
     { machine: "pay", from: "idle", event: "GO", to: "charging" },
     { machine: "pay", from: "charging", event: "xstate.done.actor.charge", to: "paid" },
   ]);
+  expect(new Set(steps.map((s) => s.session)).size).toBe(1);
 });
 
 test("by default the inspector records into the window trace", () => {
@@ -44,7 +45,7 @@ test("by default the inspector records into the window trace", () => {
     inspect: maatInspector(),
   }).start();
   actor.send({ type: "CHECKOUT" });
-  expect(globalThis.__MAAT_TRACE__).toEqual([
+  expect(globalThis.__MAAT_TRACE__).toMatchObject([
     { machine: "order", from: "cart", event: "CHECKOUT", to: "payment.pending" },
   ]);
 });
@@ -55,26 +56,40 @@ interface Edge {
   to: string;
 }
 
-function permitted(edges: Edge[], step: TraceStep): boolean {
-  const matches = (edge: Edge) => edge.event === step.event;
+const active = (name: string) => name.split(" @ ")[0] ?? name;
+
+function advance(edges: Edge[], node: string, step: TraceStep): string[] {
+  const out: string[] = [];
   const automatic = (edge: Edge) => edge.event === "always" || edge.event === "done";
-  const frontier = edges.filter((e) => e.from === step.from && matches(e)).map((e) => e.to);
-  const seen = new Set(frontier);
-  for (let state = frontier.shift(); state !== undefined; state = frontier.shift()) {
-    if (state === step.to) return true;
-    for (const e of edges)
-      if (e.from === state && automatic(e) && !seen.has(e.to)) {
-        seen.add(e.to);
-        frontier.push(e.to);
-      }
+  for (const first of edges.filter((e) => e.from === node && e.event === step.event)) {
+    const frontier = [first.to];
+    const seen = new Set(frontier);
+    for (let state = frontier.shift(); state !== undefined; state = frontier.shift()) {
+      if (active(state) === step.to) out.push(state);
+      for (const e of edges)
+        if (e.from === state && automatic(e) && !seen.has(e.to)) {
+          seen.add(e.to);
+          frontier.push(e.to);
+        }
+    }
   }
-  return false;
+  return out;
+}
+
+function divergence(edges: Edge[], initial: string, steps: TraceStep[]): TraceStep | undefined {
+  let current = new Set([initial]);
+  for (const step of steps) {
+    const next = new Set([...current].flatMap((node) => advance(edges, node, step)));
+    if (next.size === 0) return step;
+    current = next;
+  }
+  return undefined;
 }
 
 const maat = process.env.MAAT_BIN;
 
 test.skipIf(!maat)("XState never takes a transition MAAT's model does not allow", () => {
-  for (const name of ["document.json", "order.json"]) {
+  for (const name of ["document.json", "order.json", "player.json"]) {
     const file = fileURLToPath(new URL(`../e2e/${name}`, import.meta.url));
     const report = JSON.parse(
       execFileSync(maat ?? "", ["machine", "inspect", file, "--format", "json"], {
@@ -82,6 +97,7 @@ test.skipIf(!maat)("XState never takes a transition MAAT's model does not allow"
       }),
     ) as {
       edges: Edge[];
+      initial: string;
     };
     const events = [...new Set(report.edges.map((e) => e.event))].filter(
       (e) => e !== "always" && e !== "done",
@@ -94,15 +110,21 @@ test.skipIf(!maat)("XState never takes a transition MAAT's model does not allow"
     for (let run = 0; run < 200; run++) {
       const steps: TraceStep[] = [];
       const machine = createMachine(fixture(name) as never, {
-        guards: { isValid: () => random() < 0.5, uploadDone: () => random() < 0.5 },
+        guards: {
+          isValid: () => random() < 0.5,
+          uploadDone: () => random() < 0.5,
+          ready: () => random() < 0.5,
+        },
       });
       const actor = createActor(machine, { inspect: maatInspector((s) => steps.push(s)) }).start();
       for (let i = 0; i < 12; i++) {
         const event = events[Math.floor(random() * events.length)];
         if (event !== undefined) actor.send({ type: event });
       }
-      for (const step of steps)
-        expect(permitted(report.edges, step), `${name}: ${JSON.stringify(step)}`).toBe(true);
+      expect(
+        divergence(report.edges, report.initial, steps),
+        `${name}: ${JSON.stringify(steps)}`,
+      ).toBeUndefined();
     }
   }
 });

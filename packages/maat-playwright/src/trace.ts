@@ -5,6 +5,7 @@ export interface TraceStep {
   from: string;
   event: string;
   to: string;
+  session?: string;
 }
 
 declare global {
@@ -55,6 +56,6 @@ export function maatInspector(sink: (step: TraceStep) => void = recordToWindow) 
       before.snapshot === event.snapshot
     )
       return;
-    sink({ machine, from: before.configuration, event: event.event.type, to });
+    sink({ machine, from: before.configuration, event: event.event.type, to, session });
   };
 }

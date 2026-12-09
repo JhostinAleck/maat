@@ -1,0 +1,30 @@
+{
+  "id": "player",
+  "initial": "stopped",
+  "states": {
+    "stopped": {
+      "on": { "PLAY": "playing", "RESUME_COLD": "playing.hist", "RESUME_FAST": "playing.fastHist" }
+    },
+    "playing": {
+      "initial": "normal",
+      "on": { "PAUSE": "paused" },
+      "states": {
+        "normal": { "on": { "FAST": "fast" } },
+        "fast": {
+          "initial": "x1",
+          "on": { "NORMAL": "normal" },
+          "states": {
+            "x1": { "on": { "X": [{ "target": "x2", "guard": "ready" }] } },
+            "x2": { "on": { "BACK": "x1" } }
+          }
+        },
+        "hist": { "type": "history" },
+        "deep": { "type": "history", "history": "deep" },
+        "fastHist": { "type": "history", "target": "fast" }
+      }
+    },
+    "paused": {
+      "on": { "RESUME": "playing.hist", "RESUME_DEEP": "playing.deep", "STOP": "stopped" }
+    }
+  }
+}

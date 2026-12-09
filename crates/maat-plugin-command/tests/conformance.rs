@@ -172,3 +172,49 @@ fn xstate_event_names_map_to_model_events() {
     assert!(event_matches("PAY", "PAY"));
     assert!(!event_matches("PAY", "SHIP"));
 }
+
+const PLAYER: &str = r#"{
+  "id": "player",
+  "initial": "stopped",
+  "states": {
+    "stopped": { "on": { "PLAY": "playing" } },
+    "playing": {
+      "initial": "normal",
+      "on": { "PAUSE": "paused" },
+      "states": { "normal": { "on": { "FAST": "fast" } }, "fast": { "on": { "NORMAL": "normal" } }, "hist": { "type": "history" } }
+    },
+    "paused": { "on": { "RESUME": "playing.hist" } }
+  }
+}"#;
+
+fn player_step(from: &str, event: &str, to: &str) -> Value {
+    json!({ "machine": "player", "from": from, "event": event, "to": to, "session": "s1" })
+}
+
+#[test]
+fn history_is_checked_along_the_whole_run_not_step_by_step() {
+    let dir = repo();
+    std::fs::write(dir.path().join("machines/order.json"), PLAYER).unwrap();
+    let faithful = json!([
+        player_step("stopped", "PLAY", "playing.normal"),
+        player_step("playing.normal", "FAST", "playing.fast"),
+        player_step("playing.fast", "PAUSE", "paused"),
+        player_step("paused", "RESUME", "playing.fast"),
+    ]);
+    let res = run(&dir, faithful, json!({}));
+    assert_eq!(res.outcome, Outcome::Passed, "{}", messages(&res));
+
+    let forgetful = json!([
+        player_step("stopped", "PLAY", "playing.normal"),
+        player_step("playing.normal", "FAST", "playing.fast"),
+        player_step("playing.fast", "PAUSE", "paused"),
+        player_step("paused", "RESUME", "playing.normal"),
+    ]);
+    let res = run(&dir, forgetful, json!({}));
+    assert_eq!(
+        res.outcome,
+        Outcome::Failed,
+        "resuming into `normal` after recording `fast` diverges"
+    );
+    assert!(messages(&res).contains("went from `paused` to `playing.normal` on `RESUME`"));
+}

@@ -312,10 +312,138 @@ fn forbidden_combinations_of_parallel_states_yield_counterexamples() {
     assert!(kinds(&analyze(&document(), &props)).contains(&FindingKind::Invalid));
 }
 
+fn player() -> Value {
+    json!({
+        "id": "player",
+        "initial": "stopped",
+        "states": {
+            "stopped": { "on": { "PLAY": "playing", "RESUME_COLD": "playing.hist", "RESUME_FAST": "playing.fastHist" } },
+            "playing": {
+                "initial": "normal",
+                "on": { "PAUSE": "paused" },
+                "states": {
+                    "normal": { "on": { "FAST": "fast" } },
+                    "fast": { "initial": "x1", "on": { "NORMAL": "normal" }, "states": { "x1": { "on": { "X": "x2" } }, "x2": {} } },
+                    "hist": { "type": "history" },
+                    "deep": { "type": "history", "history": "deep" },
+                    "fastHist": { "type": "history", "target": "fast" }
+                }
+            },
+            "paused": { "on": { "RESUME": "playing.hist", "RESUME_DEEP": "playing.deep", "STOP": "stopped" } }
+        }
+    })
+}
+
+fn moves(report: &Report, from_active: &str, memory: &str, event: &str, to_active: &str) -> bool {
+    report.edges.iter().any(|e| {
+        maat_machines::active_part(&e.from) == from_active
+            && e.from.contains(memory)
+            && e.event == event
+            && maat_machines::active_part(&e.to) == to_active
+    })
+}
+
 #[test]
-fn history_states_are_unsupported_never_passed() {
-    let m = json!({ "id": "h", "initial": "a", "states": { "a": { "on": { "BACK": "hist" } }, "hist": { "type": "history" } } });
-    let report = analyze(&m, &Properties::default());
+fn shallow_history_restores_the_child_and_enters_its_initial_state() {
+    let report = analyze(&player(), &Properties::default());
+    assert!(report.is_clean(), "{:#?}", report.findings);
+    assert!(moves(
+        &report,
+        "paused",
+        "playing.hist=playing.fast",
+        "RESUME",
+        "playing.fast.x1"
+    ));
+    assert!(moves(
+        &report,
+        "paused",
+        "playing.hist=playing.normal",
+        "RESUME",
+        "playing.normal"
+    ));
+    assert!(!moves(
+        &report,
+        "paused",
+        "playing.hist=playing.normal",
+        "RESUME",
+        "playing.fast.x1"
+    ));
+}
+
+#[test]
+fn deep_history_restores_the_exact_atomic_state() {
+    let report = analyze(&player(), &Properties::default());
+    assert!(moves(
+        &report,
+        "paused",
+        "playing.deep=playing.fast.x2",
+        "RESUME_DEEP",
+        "playing.fast.x2"
+    ));
+    assert!(moves(
+        &report,
+        "paused",
+        "playing.deep=playing.fast.x1",
+        "RESUME_DEEP",
+        "playing.fast.x1"
+    ));
+}
+
+#[test]
+fn without_recorded_history_the_default_applies() {
+    let report = analyze(&player(), &Properties::default());
+    assert!(
+        moves(&report, "stopped", "", "RESUME_COLD", "playing.normal"),
+        "falls back to the parent's initial"
+    );
+    assert!(
+        moves(&report, "stopped", "", "RESUME_FAST", "playing.fast.x1"),
+        "uses the history node's target"
+    );
+    assert_eq!(report.initial.as_deref(), Some("stopped"));
+}
+
+#[test]
+fn properties_and_paths_ignore_the_recorded_history_in_names() {
+    let props = Properties {
+        forbidden: vec!["playing.fast.x2".into()],
+        ..Properties::default()
+    };
+    let report = analyze(&player(), &props);
+    let hit = report
+        .findings
+        .iter()
+        .find(|f| f.kind == FindingKind::Forbidden)
+        .unwrap();
+    assert_eq!(maat_machines::active_part(&hit.state), "playing.fast.x2");
+    for path in test_paths(&player()).unwrap() {
+        assert_eq!(replay(&report, &path.steps), Some(path.covers.to.clone()));
+    }
+}
+
+fn huge() -> Value {
+    let regions: serde_json::Map<String, Value> = (0..5)
+        .map(|r| {
+            let states: serde_json::Map<String, Value> = (0..7)
+                .map(|i| {
+                    (
+                        format!("s{i}"),
+                        json!({ "on": { format!("E{r}"): format!("s{}", (i + 1) % 7) } }),
+                    )
+                })
+                .collect();
+            (
+                format!("r{r}"),
+                json!({ "initial": "s0", "states": states }),
+            )
+        })
+        .collect();
+    json!({ "id": "huge", "type": "parallel", "states": regions })
+}
+
+#[test]
+fn state_spaces_beyond_the_bound_are_unsupported_never_passed() {
+    let report = analyze(&huge(), &Properties::default());
     assert!(kinds(&report).contains(&FindingKind::Unsupported));
     assert!(!report.is_clean());
 }
@@ -335,12 +463,7 @@ fn the_plugin_reports_outcomes_and_its_assumptions() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("machines")).unwrap();
     std::fs::write(dir.path().join("machines/order.json"), order().to_string()).unwrap();
-    std::fs::write(
-        dir.path().join("machines/hist.json"),
-        json!({ "id": "h", "initial": "a", "states": { "a": { "on": { "BACK": "hist" } }, "hist": { "type": "history" } } })
-            .to_string(),
-    )
-    .unwrap();
+    std::fs::write(dir.path().join("machines/hist.json"), huge().to_string()).unwrap();
 
     let ok = plugin(
         dir.path(),

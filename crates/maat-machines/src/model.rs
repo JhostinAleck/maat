@@ -28,6 +28,8 @@ pub struct Node {
     pub initial: Option<String>,
     pub transitions: Vec<RawTransition>,
     pub on_done: Vec<RawTransition>,
+    pub history_deep: bool,
+    pub history_target: Vec<String>,
 }
 
 impl Node {
@@ -149,7 +151,7 @@ impl Parser {
     }
 
     fn kind(&mut self, config: &Map<String, Value>, path: &[String], has_children: bool) -> Kind {
-        let kind = match config.get("type").and_then(Value::as_str) {
+        match config.get("type").and_then(Value::as_str) {
             Some("parallel") => Kind::Parallel,
             Some("final") => Kind::Final,
             Some("history") => Kind::History,
@@ -165,15 +167,7 @@ impl Parser {
             }
             None if has_children => Kind::Compound,
             None => Kind::Atomic,
-        };
-        if kind == Kind::History {
-            self.problem(
-                ProblemKind::Unsupported,
-                path,
-                "history states are not analyzed yet".to_owned(),
-            );
         }
-        kind
     }
 
     fn node_transitions(
@@ -257,6 +251,18 @@ impl Parser {
             initial,
             transitions: Vec::new(),
             on_done: Vec::new(),
+            history_deep: config.get("history").and_then(Value::as_str) == Some("deep"),
+            history_target: match config.get("target") {
+                Some(Value::String(t)) => vec![t.clone()],
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect(),
+                Some(Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_)) | None => {
+                    Vec::new()
+                }
+            },
         });
 
         let transitions = self.node_transitions(config, path);

@@ -17,7 +17,8 @@ MAAT lee máquinas de estado en el **formato de configuración JSON de XState v5
 | `guard` | Se registra en la transición y se trata como posiblemente verdadero |
 | `type: "final"` | Terminal; nunca es un callejón sin salida |
 | `type: "parallel"`, transiciones con varios targets, `reenter` | Se analizan como configuraciones: el conjunto de estados atómicos activos a la vez, con nombres como `editor.form.valid \| editor.upload.idle`. Un evento puede mover varias regiones; una transición entre regiones reinicia las demás; `onDone` se dispara cuando todas las regiones son finales ([ADR-0016](adr/0016-parallel-states-as-configurations.md)) |
-| Estados de historia | Aún no se analizan: el resultado es `unknown`, nunca `passed` |
+| Estados de historia (`type: "history"`, `history: "shallow"` o `"deep"`, `target` opcional) | Se graban al salir exactamente como en XState (superficial: hijos activos; profunda: descendientes atómicos activos) y se restauran al entrar; sin registro, se usa el `target` de la historia, el `initial` del padre o todas las regiones de un padre paralelo. Como el registro cambia el comportamiento futuro, forma parte del nodo: `paused @ playing.hist=playing.fast` ([ADR-0018](adr/0018-history-as-recorded-memory.md)) |
+| Espacios de más de 10,000 configuraciones o 512 elecciones simultáneas | No se analizan: el resultado es `unknown`, nunca `passed` |
 
 ## Verificaciones
 
@@ -84,7 +85,7 @@ Un modelo solo sirve si la implementación lo sigue. El paquete `@maat/playwrigh
 1. La app pasa `maatInspector()` a XState: `createActor(machine, { inspect: maatInspector() })`. Cada transición real queda registrada con los nombres de configuración de MAAT.
 2. `replayPaths()` convierte `maat machine paths` en una prueba de Playwright por transición; solo hay que asociar cada evento con una acción del usuario.
 3. El fixture de `@maat/playwright/fixture` escribe las transiciones registradas en cada prueba en `MAAT_TRACE_DIR`.
-4. El plugin `conformance` ejecuta las pruebas con un directorio de trazas nuevo, compara cada transición observada con el modelo (los eventos internos de XState como `xstate.done.actor.*` se traducen a `invoke.done:*`; las transiciones `always` y `done` se permiten dentro de un mismo paso) y mide la cobertura de transiciones.
+4. El plugin `conformance` ejecuta las pruebas con un directorio de trazas nuevo, sigue cada ejecución registrada a través del modelo (llevando todos los nodos del modelo en los que podría estar la app, incluida la historia grabada), rechaza cualquier transición que ninguno de esos nodos permita (los eventos internos de XState como `xstate.done.actor.*` se traducen a `invoke.done:*`; las transiciones `always` y `done` se permiten dentro de un mismo paso) y mide la cobertura de transiciones.
 
 ```toml
 [plugins.conformance]

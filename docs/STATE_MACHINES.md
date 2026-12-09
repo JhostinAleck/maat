@@ -17,7 +17,8 @@ MAAT reads state machines in the **XState v5 JSON configuration format**, the sa
 | `guard` | Recorded on the transition and treated as possibly true |
 | `type: "final"` | Terminal; never a dead end |
 | `type: "parallel"`, transitions with several targets, `reenter` | Analyzed as configurations: the set of atomic states active at once, named like `editor.form.valid \| editor.upload.idle`. One event can move several regions; a transition across regions re-enters the others; `onDone` fires when every region is final ([ADR-0016](adr/0016-parallel-states-as-configurations.md)) |
-| History states | Not analyzed yet: the result is `unknown`, never `passed` |
+| History states (`type: "history"`, `history: "shallow"` or `"deep"`, optional `target`) | Recorded on exit exactly as XState does (shallow: active children; deep: active atomic descendants) and restored on entry; without a record, the history `target`, the parent's `initial`, or all regions of a parallel parent. Because the record changes future behavior, it is part of the node: `paused @ playing.hist=playing.fast` ([ADR-0018](adr/0018-history-as-recorded-memory.md)) |
+| State spaces over 10,000 configurations or 512 simultaneous choices | Not analyzed: the result is `unknown`, never `passed` |
 
 ## Checks
 
@@ -84,7 +85,7 @@ A model only helps if the implementation follows it. The `@maat/playwright` pack
 1. The app passes `maatInspector()` to XState: `createActor(machine, { inspect: maatInspector() })`. Every real transition is recorded with MAAT's configuration names.
 2. `replayPaths()` turns `maat machine paths` into one Playwright test per transition; you only map each event to a user action.
 3. The fixture from `@maat/playwright/fixture` writes the recorded transitions of every test to `MAAT_TRACE_DIR`.
-4. The `conformance` plugin runs the tests with a fresh trace directory, checks every observed transition against the model (XState's internal events such as `xstate.done.actor.*` map to `invoke.done:*`; `always` and `done` transitions are allowed within one step) and measures transition coverage.
+4. The `conformance` plugin runs the tests with a fresh trace directory, follows each recorded run through the model (tracking every model node the app could be in, including recorded history), rejects any transition no such node allows (XState's internal events such as `xstate.done.actor.*` map to `invoke.done:*`; `always` and `done` transitions are allowed within one step) and measures transition coverage.
 
 ```toml
 [plugins.conformance]

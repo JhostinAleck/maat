@@ -88,8 +88,9 @@ fn leaf_matches(leaf: &str, part: &str) -> bool {
 }
 
 pub fn matches(configuration: &str, pattern: &str) -> bool {
+    let active = crate::graph::active_part(configuration);
     pattern.split('&').map(str::trim).all(|part| {
-        configuration
+        active
             .split(crate::graph::SEPARATOR)
             .any(|leaf| leaf_matches(leaf, part))
     })

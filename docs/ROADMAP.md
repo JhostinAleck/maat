@@ -45,7 +45,7 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 - Done: diagram view in `maat ui` with the transitions covered by generated test paths.
 - Done: parallel states analyzed as configurations, with `&` invariants across regions.
 - Done: `@maat/playwright` (XState inspector, trace fixture, `replayPaths`) and the `conformance` plugin, which checks recorded transitions against the model and enforces transition coverage; a differential test against real XState.
-- Next: history states.
+- Done: shallow and deep history states, with conformance checked along whole runs so recorded history is respected.
 
 Original scope:
 
