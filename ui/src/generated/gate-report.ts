@@ -37,6 +37,19 @@ export type Subject =
       kind: "working_tree";
     };
 export type Verdict = "allow" | "block" | "require_approval" | "require_verification";
+export type Assurance =
+  | "proven"
+  | "bounded_checked"
+  | "static_analysis"
+  | "tested"
+  | "runtime_observed"
+  | "agent_assessed"
+  | "human_attested";
+export type Severity = "note" | "warning" | "error";
+export type Outcome = "passed" | "failed" | "skipped" | "unknown" | "error" | "not_applicable";
+export type PolicyId = string;
+export type FeatureId = string;
+export type PluginId = string;
 export type Weakening =
   | {
       kind: "rule_removed";
@@ -90,11 +103,11 @@ export type Weakening =
       kind: "hook_rule_removed";
       rule: RuleId;
     };
-export type PluginId = string;
 export type HookEvent = "commit.before" | "merge.before";
 
 export interface GateReport {
   decision: Decision;
+  findings?: Evidence[];
   fresh: boolean;
   policy_changes_approved: boolean;
   rejected_evidence_files?: string[];
@@ -107,4 +120,61 @@ export interface Decision {
   results: RequirementResult[];
   subject: Subject;
   verdict: Verdict;
+}
+export interface Evidence {
+  artifacts?: Artifact[];
+  assurance?: Assurance | null;
+  diagnostics?: Diagnostic[];
+  duration_ms: number;
+  id: Digest;
+  inputs: Digest;
+  outcome: Outcome;
+  policy: PolicyRef;
+  recorded_at_ms: number;
+  reproduce?: Reproduction | null;
+  rule: RuleId;
+  schema_version: number;
+  scope?: Scope;
+  subject: Subject;
+  verifier: VerifierRef;
+}
+export interface Artifact {
+  digest: Digest;
+  name: string;
+  path: string;
+}
+export interface Diagnostic {
+  fingerprint?: string | null;
+  help?: string | null;
+  location?: Location | null;
+  message: string;
+  severity: Severity;
+}
+export interface Location {
+  end?: Position | null;
+  path: string;
+  start?: Position | null;
+}
+export interface Position {
+  column: number;
+  line: number;
+}
+export interface PolicyRef {
+  digest: Digest;
+  id: PolicyId;
+}
+export interface Reproduction {
+  command: [string, ...string[]];
+  cwd?: string | null;
+}
+export interface Scope {
+  assumptions?: string[];
+  bounds?: string | null;
+  features?: FeatureId[];
+  paths?: string[];
+}
+export interface VerifierRef {
+  engine?: string | null;
+  plugin: PluginId;
+  version: string;
 }

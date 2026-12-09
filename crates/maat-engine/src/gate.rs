@@ -1,4 +1,4 @@
-use maat_domain::{GateId, Subject};
+use maat_domain::{Evidence, GateId, Subject};
 use maat_policy::{Date, ResolvedPolicy, Weakening, resolve, weakenings};
 use maat_trust::{Decision, evaluate_with_approvals};
 use schemars::JsonSchema;
@@ -20,6 +20,8 @@ pub struct GateReport {
     pub policy_changes_approved: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rejected_evidence_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<Evidence>,
     pub fresh: bool,
 }
 
@@ -77,8 +79,16 @@ pub fn evaluate_gate(
     } else {
         found.iter().map(ToString::to_string).collect()
     };
+    let decision = evaluate_with_approvals(&spec, subject, &evidence, reasons);
+    let findings = evidence
+        .iter()
+        .filter(|e| e.validate().is_ok() && !e.outcome.is_satisfying())
+        .filter(|e| decision.results.iter().any(|r| r.rule == e.rule))
+        .cloned()
+        .collect();
     Ok(GateReport {
-        decision: evaluate_with_approvals(&spec, subject, &evidence, reasons),
+        decision,
+        findings,
         weakenings: found,
         policy_changes_approved: request.policy_changes_approved,
         rejected_evidence_files: rejected_files,

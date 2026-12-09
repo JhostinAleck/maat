@@ -115,6 +115,12 @@ pub fn gate(report: &GateReport) -> String {
             requirement_label(r.requirement)
         );
     }
+    for e in &report.findings {
+        let _ = writeln!(out, "  {} {}:", outcome_label(e.outcome), e.rule);
+        for d in &e.diagnostics {
+            diagnostic(&mut out, d);
+        }
+    }
     for w in &report.weakenings {
         let _ = writeln!(out, "  policy change needs approval: {w}");
     }

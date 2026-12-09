@@ -38,6 +38,5 @@ jobs:
       - name: Policy changes against the base branch
         if: github.event_name == 'pull_request'
         run: >-
-          cargo run --quiet --locked -p maat-cli --
-          gate evaluate merge --fresh --base origin/${{ github.base_ref }}
+          cargo xtask gate --base origin/${{ github.base_ref }}
           ${{ contains(github.event.pull_request.labels.*.name, 'maat:policy-approved') && '--policy-changes-approved' || '' }}

@@ -135,6 +135,9 @@ fn violation_blocks_then_fix_allows() {
         (code, gate["decision"]["verdict"].as_str()),
         (10, Some("block"))
     );
+    assert_eq!(gate["findings"][0]["rule"], "architecture.layers");
+    let (_, human, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert!(human.contains("src/domain/order.ts:1:27"), "{human}");
 
     fix(&repo);
     let (code, _, _) = repo.maat(&["gate", "evaluate", "merge"]);

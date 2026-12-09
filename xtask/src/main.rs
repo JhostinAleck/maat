@@ -38,6 +38,27 @@ fn pnpm(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+fn self_gate(extra: &[&str]) -> Result<()> {
+    cargo(&["build", "--quiet", "--locked", "-p", "maat-cli"])?;
+    let exe = format!("maat{}", std::env::consts::EXE_SUFFIX);
+    let built = root().join("target").join("debug").join(&exe);
+    let copy_dir = root().join("target").join("xtask");
+    std::fs::create_dir_all(&copy_dir)?;
+    let copy = copy_dir.join(&exe);
+    std::fs::copy(&built, &copy)?;
+    let mut args = vec!["gate", "evaluate", "merge", "--fresh"];
+    args.extend_from_slice(extra);
+    println!("$ {} {}", copy.display(), args.join(" "));
+    let status = Command::new(&copy)
+        .args(&args)
+        .current_dir(root())
+        .status()?;
+    if !status.success() {
+        bail!("self gate failed");
+    }
+    Ok(())
+}
+
 fn ci() -> Result<()> {
     cargo(&["fmt", "--all", "--check"])?;
     cargo(&[
@@ -68,10 +89,7 @@ fn ci() -> Result<()> {
     docs::run()?;
     pnpm(&["install", "--frozen-lockfile"])?;
     pnpm(&["run", "check"])?;
-    cargo(&[
-        "run", "--quiet", "--locked", "-p", "maat-cli", "--", "gate", "evaluate", "merge",
-        "--fresh",
-    ])?;
+    self_gate(&[])?;
     println!("ci: ok");
     Ok(())
 }
@@ -89,8 +107,9 @@ fn main() -> ExitCode {
         ["schemas", "--check"] => schemas::run(true),
         ["arch"] => arch::run(),
         ["docs"] => docs::run(),
+        ["gate", rest @ ..] => self_gate(rest),
         _ => {
-            eprintln!("usage: cargo xtask <ci | schemas [--check] | arch | docs>");
+            eprintln!("usage: cargo xtask <ci | schemas [--check] | arch | docs | gate [args]>");
             return ExitCode::from(2);
         }
     };
