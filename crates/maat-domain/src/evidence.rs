@@ -46,6 +46,17 @@ impl Digest {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub fn from_sha256(hash: &[u8; 32]) -> Self {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut out = String::with_capacity(7 + 64);
+        out.push_str("sha256:");
+        for byte in hash {
+            out.push(char::from(HEX[usize::from(byte >> 4)]));
+            out.push(char::from(HEX[usize::from(byte & 0x0f)]));
+        }
+        Self(out)
+    }
 }
 
 impl TryFrom<String> for Digest {
@@ -218,6 +229,13 @@ impl Evidence {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sha256_constructor_produces_valid_digests() {
+        let d = Digest::from_sha256(&[0xab; 32]);
+        assert!(Digest::new(d.as_str()).is_ok());
+        assert_eq!(d.as_str().len(), "sha256:".len() + 64);
+    }
 
     #[test]
     fn digest_validation() {

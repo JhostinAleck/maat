@@ -5,6 +5,43 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 const ALLOWED: &[(&str, &[&str])] = &[
+    (
+        "maat-protocol",
+        &[
+            "maat-domain",
+            "serde",
+            "serde_json",
+            "schemars",
+            "thiserror",
+        ],
+    ),
+    (
+        "maat-policy",
+        &[
+            "maat-domain",
+            "maat-trust",
+            "serde",
+            "serde_json",
+            "schemars",
+            "thiserror",
+            "toml",
+            "sha2",
+        ],
+    ),
+    (
+        "maat-plugin-architecture",
+        &[
+            "maat-domain",
+            "maat-protocol",
+            "serde",
+            "serde_json",
+            "globset",
+            "ignore",
+            "oxc_allocator",
+            "oxc_parser",
+            "oxc_span",
+        ],
+    ),
     ("maat-domain", &["serde", "schemars", "thiserror"]),
     (
         "maat-trust",

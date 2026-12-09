@@ -27,7 +27,8 @@ fn cargo(args: &[&str]) -> Result<()> {
 
 fn pnpm(args: &[&str]) -> Result<()> {
     println!("$ pnpm {}", args.join(" "));
-    let status = Command::new("pnpm")
+    let program = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
+    let status = Command::new(program)
         .args(args)
         .current_dir(root().join("ui"))
         .status()?;

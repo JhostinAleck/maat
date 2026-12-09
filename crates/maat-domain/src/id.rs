@@ -91,9 +91,20 @@ identifier!(PluginId);
 identifier!(FeatureId);
 identifier!(GateId);
 
+impl PolicyId {
+    pub fn repository() -> Self {
+        Self("repository".to_owned())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repository_policy_id_is_valid() {
+        assert!(is_valid_id(PolicyId::repository().as_str()));
+    }
 
     #[test]
     fn accepts_dotted_lowercase_names() {
