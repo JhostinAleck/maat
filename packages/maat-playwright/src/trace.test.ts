@@ -107,7 +107,8 @@ test.skipIf(!maat)("XState never takes a transition MAAT's model does not allow"
       seed = (seed * 48271) % 2147483647;
       return seed / 2147483647;
     };
-    for (let run = 0; run < 200; run++) {
+    const runs = Number(process.env.MAAT_DIFF_RUNS ?? 200);
+    for (let run = 0; run < runs; run++) {
       const steps: TraceStep[] = [];
       const machine = createMachine(fixture(name) as never, {
         guards: {

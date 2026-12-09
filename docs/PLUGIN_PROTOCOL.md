@@ -80,6 +80,7 @@ config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
 | `run` | Program and arguments. Not interpreted by a shell. On Windows, `PATHEXT` resolves names such as `pnpm` to `pnpm.cmd`. |
 | `cwd` | Working directory relative to the repository root; it cannot leave the repository. |
 | `timeout_ms` | Defaults to 10 minutes. Keep the plugin's own `timeout_ms` larger. |
+| `env` | Literal variables for the command, e.g. `env = { PROPTEST_CASES = "4096" }`. Do not put secrets here: policy files are committed. |
 
 The command receives `MAAT_BIN`, the path of the running `maat`, so tests can call it. The `conformance` plugin runs a test command the same way and checks the transitions it records against a state machine; see [STATE_MACHINES.md](STATE_MACHINES.md).
 

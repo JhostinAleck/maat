@@ -4,8 +4,11 @@ use maat_engine::domain::{Diagnostic, Outcome, Requirement, Severity};
 use maat_engine::feature::FeatureStatus;
 use maat_engine::machine::{Report as MachineReport, TestPath, describe};
 use maat_engine::policy::{ResolvedPolicy, Weakening};
+use maat_engine::routines::{Finding, Status};
 use maat_engine::trust::{RequirementStatus, Verdict};
-use maat_engine::{CheckReport, Explanation, FeatureMapReport, FeatureReport, GateReport};
+use maat_engine::{
+    CheckReport, Explanation, FeatureMapReport, FeatureReport, GateReport, RoutineReport,
+};
 
 const fn outcome_label(outcome: Outcome) -> &'static str {
     match outcome {
@@ -365,4 +368,65 @@ pub fn test_paths(paths: &[TestPath]) -> String {
         );
         out
     })
+}
+
+const fn status_word(status: Status) -> &'static str {
+    match status {
+        Status::Open => "OPEN",
+        Status::Escalated => "ESCALATED",
+        Status::Fixed => "FIXED",
+    }
+}
+
+pub fn findings(findings: &[Finding]) -> String {
+    if findings.is_empty() {
+        return "no findings\n".into();
+    }
+    findings.iter().fold(String::new(), |mut out, f| {
+        let _ = writeln!(
+            out,
+            "{:<10} {} {} (seen {}x, {} attempts): {}",
+            status_word(f.status),
+            f.fingerprint,
+            f.rule,
+            f.occurrences,
+            f.attempts.len(),
+            f.summary
+        );
+        out
+    })
+}
+
+pub fn routine(report: &RoutineReport) -> String {
+    let mut out = check(&report.check);
+    let c = &report.changes;
+    let _ = writeln!(
+        out,
+        "routine {}: {} opened, {} recurred, {} reopened, {} fixed; {} open, {} escalated",
+        report.routine,
+        c.opened.len(),
+        c.recurred.len(),
+        c.reopened.len(),
+        c.fixed.len(),
+        report.open,
+        report.escalated
+    );
+    for a in &report.actions {
+        let what = match &a.action {
+            maat_engine::routines::Action::Dispatch { fingerprint } => {
+                format!("dispatched {fingerprint}")
+            }
+            maat_engine::routines::Action::Escalate {
+                fingerprint,
+                reason,
+            } => format!("escalated {fingerprint}: {reason}"),
+        };
+        let result = if a.ok {
+            String::new()
+        } else {
+            format!(" (failed: {})", a.message.as_deref().unwrap_or(""))
+        };
+        let _ = writeln!(out, "  {what}{result}");
+    }
+    out
 }

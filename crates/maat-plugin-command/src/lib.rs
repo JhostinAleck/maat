@@ -19,6 +19,8 @@ const MAX_CAPTURE: u64 = 4 * 1024 * 1024;
 struct Config {
     run: Vec<String>,
     #[serde(default)]
+    env: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
     cwd: Option<String>,
     #[serde(default)]
     timeout_ms: Option<u64>,
@@ -205,10 +207,16 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
     let run = Run {
         command: &config.run,
         cwd,
-        env: std::env::current_exe().map_or_else(
-            |_| Vec::new(),
-            |exe| vec![("MAAT_BIN".to_owned(), exe.into_os_string())],
-        ),
+        env: config
+            .env
+            .iter()
+            .map(|(k, v)| (k.clone(), std::ffi::OsString::from(v)))
+            .chain(
+                std::env::current_exe()
+                    .ok()
+                    .map(|exe| ("MAAT_BIN".to_owned(), exe.into_os_string())),
+            )
+            .collect(),
         timeout: Duration::from_millis(config.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
     };
     match execute(&run) {

@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ledger",
+  "type": "object",
+  "properties": {
+    "findings": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Finding"
+      }
+    },
+    "schema_version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "findings"
+  ],
+  "$defs": {
+    "Attempt": {
+      "type": "object",
+      "properties": {
+        "at_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "string",
+              "const": "dispatched"
+            }
+          },
+          "required": [
+            "result"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "result": {
+              "type": "string",
+              "const": "dispatch_failed"
+            }
+          },
+          "required": [
+            "result",
+            "message"
+          ]
+        }
+      ],
+      "required": [
+        "at_ms"
+      ]
+    },
+    "Diagnostic": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "help": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "message"
+      ]
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+:[0-9a-f]+$"
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attempt"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        },
+        "evidence": {
+          "$ref": "#/$defs/Digest"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "first_seen_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "fixed_at_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "fixed_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Subject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "last_seen_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "occurrences": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "reproduce": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reproduction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "routine": {
+          "$ref": "#/$defs/RoutineId"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "routine",
+        "rule",
+        "kind",
+        "status",
+        "summary",
+        "first_seen_ms",
+        "last_seen_ms",
+        "occurrences",
+        "subject",
+        "evidence"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "violation",
+        "inconclusive"
+      ]
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "Position": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "column"
+      ]
+    },
+    "Reproduction": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ]
+    },
+    "RoutineId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "note",
+        "warning",
+        "error"
+      ]
+    },
+    "Status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "escalated",
+        "fixed"
+      ]
+    },
+    "Subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "git_commit"
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sha"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "kind": {
+              "type": "string",
+              "const": "working_tree"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "digest"
+          ]
+        }
+      ]
+    }
+  }
+}

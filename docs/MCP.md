@@ -34,6 +34,7 @@ A request for an unsupported modern version returns `UnsupportedProtocolVersionE
 | `maat_features` | yes | Feature map with each feature's status |
 | `maat_features_for_paths` | yes | Which features a set of changed paths affects |
 | `maat_machine` | yes | Analyze a state machine and get event sequences covering every transition, for model-based tests |
+| `maat_findings` | yes | Open findings from outer-loop routines as remediation tasks; cannot close them |
 | `maat_check` | no | Run verifications and store evidence; returns diagnostics, locations, help and reproduction |
 | `maat_gate` | no | Decide whether a gate allows the current code; `fresh` (default true) runs the verifications now; `base` reports policy weakening |
 

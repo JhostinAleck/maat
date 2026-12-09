@@ -1,0 +1,59 @@
+name: routines
+
+on:
+  workflow_dispatch:
+    inputs:
+      routine:
+        description: Routine to run
+        default: nightly
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: routines-${{ inputs.routine }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      MAAT_LEDGER: ${{ github.workspace }}/.ledger/findings.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/maat-playwright/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: |
+          pnpm --dir packages/maat-playwright install --frozen-lockfile
+          pnpm --dir packages/maat-playwright exec playwright install --with-deps chromium
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ledger
+          key: maat-ledger-${{ inputs.routine }}-${{ github.run_id }}
+          restore-keys: maat-ledger-${{ inputs.routine }}-
+      - id: routine
+        run: cargo run --quiet --locked -p maat-cli -- routine run "${{ inputs.routine }}" --format json > routine.json
+        continue-on-error: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: .ledger
+          key: maat-ledger-${{ inputs.routine }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: routine-${{ inputs.routine }}
+          path: |
+            routine.json
+            .ledger/findings.json
+      - if: steps.routine.outcome == 'failure'
+        run: exit 1

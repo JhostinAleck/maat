@@ -34,6 +34,7 @@ Una petición con una versión moderna no soportada devuelve `UnsupportedProtoco
 | `maat_features` | sí | Mapa de features con el estado de cada una |
 | `maat_features_for_paths` | sí | Qué features afecta un conjunto de rutas cambiadas |
 | `maat_machine` | sí | Analiza una máquina de estado y devuelve secuencias de eventos que cubren cada transición, para pruebas basadas en el modelo |
+| `maat_findings` | sí | Hallazgos abiertos de las rutinas del bucle exterior como tareas de remediación; no puede cerrarlos |
 | `maat_check` | no | Ejecuta verificaciones y almacena evidencia; devuelve diagnósticos, ubicaciones, ayuda y reproducción |
 | `maat_gate` | no | Decide si un gate permite el código actual; `fresh` (por defecto true) ejecuta las verificaciones en el momento; `base` reporta debilitamientos de política |
 

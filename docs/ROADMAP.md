@@ -54,7 +54,11 @@ Original scope:
 - Path generation for model-based tests; a Playwright plugin that runs them.
 - Diagram view with transition coverage.
 
-## 4. Outer loop
+## 4. Outer loop (done)
+
+- Routines in policy, a findings ledger with stable fingerprints that closes only on non-reproduction, budgeted dispatch to agents, escalation to people, the `maat_findings` MCP tool and a manual GitHub workflow. MAAT's own `nightly` routine fuzzes its pure crates and the XState differential test. See [OUTER_LOOP.md](OUTER_LOOP.md).
+
+Original scope:
 
 Only after iterations 1–3 reliably block bad changes: scheduled routines that run verifiers and fuzzers continuously, store counterexamples, and open fix PRs through agents, each PR still passing the same gates.
 

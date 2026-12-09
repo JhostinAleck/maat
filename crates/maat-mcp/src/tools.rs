@@ -66,6 +66,11 @@ const fn default_fresh() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct OpenFindings {
+    pub tasks: Vec<maat_engine::routines::Task>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MachineArgs {
@@ -151,7 +156,7 @@ fn no_input() -> Value {
 }
 
 pub fn definitions() -> Vec<Value> {
-    vec![
+    let mut tools = vec![
         tool(
             "maat_check",
             "Run verifications",
@@ -216,6 +221,14 @@ pub fn definitions() -> Vec<Value> {
             false,
         ),
         tool(
+            "maat_findings",
+            "Open findings to fix",
+            "List the open findings recorded by outer-loop routines (fuzzing, long property tests, conformance) as remediation tasks: the failure, how to reproduce it, the branch to use and the gate to pass. Findings close only when a later routine run no longer reproduces them; nothing here can close or dismiss them.",
+            no_input(),
+            output_schema::<OpenFindings>(),
+            true,
+        ),
+        tool(
             "maat_machine",
             "Analyze a state machine",
             "Analyze an XState v5 JSON state machine in the repository: states, transitions (with guards), structural findings, and event sequences that cover every transition. Use the sequences to write model-based tests.",
@@ -236,7 +249,9 @@ pub fn definitions() -> Vec<Value> {
             output_schema::<RulesOverview>(),
             true,
         ),
-    ]
+    ];
+    tools.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    tools
 }
 
 fn parse<T: DeserializeOwned>(args: &Value) -> Result<T, Outcome> {
@@ -269,6 +284,7 @@ impl Tools {
             "maat_features" => self.features(args),
             "maat_features_for_paths" => self.features_for_paths(args),
             "maat_machine" => self.machine(args),
+            "maat_findings" => self.findings(args),
             _ => return Err(UnknownTool(name.to_owned())),
         };
         Ok(outcome.unwrap_or_else(|failure| failure))
@@ -414,5 +430,36 @@ impl Tools {
         let json: Value = serde_json::from_str(&text)
             .map_err(|e| Outcome::fail(format!("{} is not valid JSON: {e}", args.machine)))?;
         Ok(Outcome::ok(&maat_engine::machine::overview(&json)))
+    }
+
+    fn findings(&self, args: &Value) -> Result<Outcome, Outcome> {
+        parse::<NoArgs>(args)?;
+        let workspace = self.workspace()?;
+        let policy = workspace
+            .load_policy(today())
+            .map_err(|e| Outcome::fail(e.to_string()))?;
+        let ledger =
+            maat_engine::load_ledger(&workspace).map_err(|e| Outcome::fail(e.to_string()))?;
+        let gate = policy
+            .gates
+            .keys()
+            .find(|g| g.as_str() == "merge")
+            .or_else(|| policy.gates.keys().next());
+        let gate = gate.map_or_else(|| "merge".to_owned(), ToString::to_string);
+        let tasks = ledger
+            .findings
+            .values()
+            .filter(|f| {
+                f.status == maat_engine::routines::Status::Open
+                    && f.kind == maat_engine::routines::Kind::Violation
+            })
+            .map(|f| {
+                let action = maat_engine::routines::Action::Dispatch {
+                    fingerprint: f.fingerprint.clone(),
+                };
+                maat_engine::routines::task(f, &action, &gate)
+            })
+            .collect();
+        Ok(Outcome::ok(&OpenFindings { tasks }))
     }
 }

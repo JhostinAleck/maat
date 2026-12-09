@@ -237,3 +237,28 @@ fn changed_paths_map_to_the_features_they_touch() {
         Vec::new()
     );
 }
+
+#[test]
+fn hidden_directories_count_but_git_internals_and_ignored_files_do_not() {
+    let dir = healthy();
+    let root = dir.path();
+    write(root, ".github/workflows/ci.yml", "name: ci\n");
+    write(root, ".git/HEAD", "ref: refs/heads/main\n");
+    write(
+        root,
+        ".maat/features/cart.view.toml",
+        "version = 1\nid = \"cart.view\"\ntitle = \"View\"\n[anchors]\nfiles = [\".github/workflows/*.yml\"]\n",
+    );
+    assert_eq!(
+        run(root).outcome,
+        Outcome::Passed,
+        "{:?}",
+        messages(&run(root))
+    );
+    write(
+        root,
+        ".maat/features/cart.view.toml",
+        "version = 1\nid = \"cart.view\"\ntitle = \"View\"\n[anchors]\nfiles = [\".git/HEAD\"]\n",
+    );
+    assert_eq!(run(root).outcome, Outcome::Failed);
+}

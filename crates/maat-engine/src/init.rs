@@ -42,8 +42,17 @@ pub fn init(root: &Path, force: bool) -> Result<Vec<PathBuf>, EngineError> {
 
     let gitignore = root.join(".gitignore");
     let current = std::fs::read_to_string(&gitignore).unwrap_or_default();
-    let entry = format!("/{EVIDENCE_DIR}/");
-    if !current.lines().any(|l| l.trim() == entry) {
+    let entries = [format!("/{EVIDENCE_DIR}/"), "/.maat/ledger/".to_owned()];
+    let missing: Vec<&String> = entries
+        .iter()
+        .filter(|e| !current.lines().any(|l| l.trim() == e.as_str()))
+        .collect();
+    if !missing.is_empty() {
+        let entry = missing
+            .iter()
+            .map(|e| e.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
         let separator = if current.is_empty() || current.ends_with('\n') {
             ""
         } else {

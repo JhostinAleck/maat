@@ -109,6 +109,8 @@ impl Repository {
     pub fn scan(root: &Path) -> Self {
         let mut files: Vec<String> = ignore::WalkBuilder::new(root)
             .require_git(false)
+            .hidden(false)
+            .filter_entry(|e| e.file_name() != ".git")
             .build()
             .filter_map(Result::ok)
             .filter(|e| e.file_type().is_some_and(|t| t.is_file()))

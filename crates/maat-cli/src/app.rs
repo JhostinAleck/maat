@@ -65,6 +65,16 @@ enum Command {
         about = "Explain a rule: where it comes from, where it applies and its latest result"
     )]
     Explain { rule: String },
+    #[command(
+        subcommand,
+        about = "Run outer-loop routines: long verifications, findings and remediation"
+    )]
+    Routine(RoutineCommand),
+    #[command(about = "List findings recorded by routines")]
+    Findings {
+        #[arg(long, value_parser = ["open", "escalated", "fixed", "all"], default_value = "open")]
+        status: String,
+    },
     #[command(about = "Serve the Model Context Protocol over stdio for agents")]
     Mcp,
     #[command(about = "Serve the read-only web UI on 127.0.0.1")]
@@ -88,6 +98,21 @@ enum Command {
     Schema {
         #[arg(value_parser = clap::builder::PossibleValuesParser::new(schema::NAMES))]
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum RoutineCommand {
+    #[command(
+        about = "Run a routine's rules, update the findings ledger and optionally dispatch or escalate"
+    )]
+    Run {
+        routine: String,
+        #[arg(
+            long,
+            help = "Send remediation tasks to the routine's dispatch and escalate commands"
+        )]
+        dispatch: bool,
     },
 }
 
@@ -268,6 +293,10 @@ fn run(cli: Cli) -> Result<u8> {
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
         Command::Feature(command) => run_feature(&dir, command, format),
         Command::Machine(command) => run_machine(&dir, &command, format),
+        Command::Routine(RoutineCommand::Run { routine, dispatch }) => {
+            run_routine(&dir, &routine, dispatch, format)
+        }
+        Command::Findings { status } => run_findings(&dir, &status, format),
         Command::Mcp => {
             maat_mcp::run_stdio(dir, std::env::current_exe().ok())?;
             Ok(EXIT_OK)
@@ -336,6 +365,53 @@ fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> 
             })
         }
     }
+}
+
+fn run_routine(dir: &Path, routine: &str, dispatch: bool, format: Format) -> Result<u8> {
+    let workspace = Workspace::discover(dir)?;
+    let policy = workspace.load_policy(today())?;
+    let subject = current_subject(&workspace.root)?;
+    let routine = maat_engine::domain::RoutineId::new(routine)?;
+    let exe = std::env::current_exe().ok();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+    let report = maat_engine::run_routine(
+        &workspace,
+        &policy,
+        &routine,
+        &subject,
+        exe.as_deref(),
+        now,
+        dispatch,
+    )?;
+    emit(format, &report, render::routine)?;
+    Ok(if report.open + report.escalated == 0 {
+        EXIT_OK
+    } else {
+        EXIT_BLOCK
+    })
+}
+
+fn run_findings(dir: &Path, status: &str, format: Format) -> Result<u8> {
+    use maat_engine::routines::Status;
+    let workspace = Workspace::discover(dir)?;
+    let ledger = maat_engine::load_ledger(&workspace)?;
+    let wanted = |s: Status| {
+        status == "all"
+            || match s {
+                Status::Open => status == "open",
+                Status::Escalated => status == "escalated",
+                Status::Fixed => status == "fixed",
+            }
+    };
+    let findings: Vec<_> = ledger
+        .findings
+        .into_values()
+        .filter(|f| wanted(f.status))
+        .collect();
+    emit(format, &findings, |f| render::findings(f))?;
+    Ok(EXIT_OK)
 }
 
 fn run_machine(dir: &Path, command: &MachineCommand, format: Format) -> Result<u8> {

@@ -34,6 +34,7 @@ When can we trust that an operation (commit, merge, release, closing an agent ta
 | T9 | A malicious plugin reads secrets or the network | Plugins are explicitly trusted; the host clears the environment to an allowlist, enforces timeouts and caps output; `maat` commands run the current binary, not one found on `PATH`. **Partial** ([ADR-0012](adr/0012-bundled-plugins.md)). Pending: file system and network isolation. |
 | T11 | A website reads repository data through `maat ui` | The server binds only to 127.0.0.1, rejects requests whose `Host` is not `127.0.0.1` or `localhost` (DNS rebinding), accepts only `GET`, sends no CORS headers and sets a restrictive Content Security Policy. **Implemented and tested.** |
 | T12 | An agent uses its tool access to approve its own changes | The MCP server has no tool that edits policies, adds exceptions or approves policy changes; `maat_gate` rejects `policy_changes_approved`. **Implemented and tested** ([ADR-0014](adr/0014-dual-era-mcp-server.md)). |
+| T13 | An agent closes or dismisses a finding it did not fix | Findings close only when a later routine run no longer reproduces them; dispatch, escalation and MCP have no closing operation; exhausted budgets escalate to a person. **Implemented and tested** ([ADR-0019](adr/0019-outer-loop.md)). |
 | T10 | MAAT's own supply chain | Pinned toolchains, `Cargo.lock` and `pnpm-lock.yaml` enforced with `--locked`/`--frozen-lockfile`, GitHub Actions pinned by SHA. Pending: `cargo-deny` and reproducible builds. |
 
 ## Accepted residual risks for now

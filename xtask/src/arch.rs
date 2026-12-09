@@ -68,6 +68,10 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "maat-routines",
+        &["maat-domain", "serde", "serde_json", "schemars", "sha2"],
+    ),
+    (
         "maat-features",
         &[
             "maat-domain",
@@ -91,6 +95,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "maat-protocol",
             "maat-features",
             "maat-machines",
+            "maat-routines",
             "serde",
             "serde_json",
             "schemars",

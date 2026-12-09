@@ -1,0 +1,14 @@
+version = 1
+id = "loop.outer"
+title = "Run long verifications continuously and route findings to agents or people"
+description = "Routines run fuzzing, long property tests and conformance on main; findings are recorded with stable fingerprints, dispatched to agents within a budget, escalated to people, and closed only when no longer reproduced."
+owner = "maat-core"
+risk = "high"
+actors = ["ci", "agent", "developer"]
+depends_on = ["gate.evaluate", "testing.conformance"]
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-routines/src/lib.rs", "crates/maat-engine/src/routine.rs", ".github/workflows/routines.yml"]
+tests = ["crates/maat-routines/tests/ledger.rs"]
+contains = [{ path = "crates/maat-cli/tests/loop.rs", text = "fn the_outer_loop_dispatches_escalates_and_closes_only_when_fixed" }]

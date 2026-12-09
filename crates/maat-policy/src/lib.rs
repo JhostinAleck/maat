@@ -5,7 +5,8 @@ pub mod weakening;
 
 pub use date::Date;
 pub use document::{
-    ExceptionSpec, GateDef, HookEvent, PluginSpec, PolicyDocument, RuleSpec, parse,
+    DEFAULT_COOLDOWN_MINUTES, DEFAULT_MAX_ATTEMPTS, ExceptionSpec, GateDef, HookEvent, PluginSpec,
+    PolicyDocument, RoutineSpec, RuleSpec, parse,
 };
 pub use resolve::{
     Layer, Origin, PolicyError, ResolvedException, ResolvedPlugin, ResolvedPolicy, ResolvedRule,

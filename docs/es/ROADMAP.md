@@ -54,7 +54,11 @@ Alcance original:
 - Generación de rutas para pruebas basadas en modelos; un plugin de Playwright que las ejecute.
 - Vista de diagrama con cobertura de transiciones.
 
-## 4. Ciclo externo
+## 4. Bucle exterior (hecho)
+
+- Rutinas en la política, un registro de hallazgos con huellas estables que solo se cierra cuando el fallo deja de reproducirse, despacho a agentes con presupuesto, escalamiento a personas, la tool MCP `maat_findings` y un workflow manual de GitHub. La rutina `nightly` del propio MAAT hace fuzzing de sus crates puros y de la prueba diferencial contra XState. Ver [OUTER_LOOP.md](OUTER_LOOP.md).
+
+Alcance original:
 
 Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambios malos: rutinas programadas que ejecutan verificadores y fuzzers de manera continua, almacenan contraejemplos y abren PRs de corrección mediante agentes, con cada PR pasando los mismos gates.
 

@@ -570,3 +570,86 @@ fn a_shortcut_that_skips_payment_is_caught_with_a_counterexample() {
             .any(|p| p["covers"]["event"] == "EXPRESS")
     );
 }
+
+const RECORDER: &str = r#"import { appendFileSync, readFileSync } from "node:fs";
+appendFileSync(process.argv[2], readFileSync(0, "utf8") + "\n");
+"#;
+
+#[test]
+fn the_outer_loop_dispatches_escalates_and_closes_only_when_fixed() {
+    let repo = Repo::new();
+    let tools = tempfile::tempdir().unwrap();
+    std::fs::write(tools.path().join("record.mjs"), RECORDER).unwrap();
+    let path = |name: &str| tools.path().join(name).to_string_lossy().replace('\\', "/");
+    let config = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    repo.write(
+        ".maat/maat.toml",
+        &format!(
+            "{config}\n[routines.nightly]\nrules = [\"architecture.layers\"]\nmax_attempts = 2\ncooldown_minutes = 0\ndispatch = [\"node\", \"{}\", \"{}\"]\nescalate = [\"node\", \"{}\", \"{}\"]\n",
+            path("record.mjs"),
+            path("dispatched.jsonl"),
+            path("record.mjs"),
+            path("escalated.jsonl")
+        ),
+    );
+    repo.commit("add routine");
+    let lines = |name: &str| -> Vec<serde_json::Value> {
+        std::fs::read_to_string(tools.path().join(name))
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    };
+
+    let (code, report) = repo.json(&["routine", "run", "nightly"]);
+    assert_eq!(code, 10);
+    assert_eq!(report["changes"]["opened"].as_array().unwrap().len(), 1);
+    assert!(
+        lines("dispatched.jsonl").is_empty(),
+        "without --dispatch nothing is sent"
+    );
+
+    repo.json(&["routine", "run", "nightly", "--dispatch"]);
+    repo.json(&["routine", "run", "nightly", "--dispatch"]);
+    let tasks = lines("dispatched.jsonl");
+    assert_eq!(tasks.len(), 2);
+    assert!(
+        tasks[0]["branch"]
+            .as_str()
+            .unwrap()
+            .starts_with("maat/fix-")
+    );
+    assert_eq!(
+        tasks[0]["verify"],
+        serde_json::json!(["maat", "gate", "evaluate", "merge", "--fresh"])
+    );
+    assert_eq!(tasks[0]["finding"]["rule"], "architecture.layers");
+
+    let (_, report) = repo.json(&["routine", "run", "nightly", "--dispatch"]);
+    assert_eq!(report["escalated"], 1);
+    let escalated = lines("escalated.jsonl");
+    assert_eq!(escalated.len(), 1);
+    assert!(
+        escalated[0]["instructions"][0]
+            .as_str()
+            .unwrap()
+            .contains("Escalated to a person")
+    );
+    let (_, findings) = repo.json(&["findings", "--status", "all"]);
+    assert_eq!(findings[0]["status"], "escalated");
+    assert_eq!(findings[0]["attempts"].as_array().unwrap().len(), 2);
+
+    fix(&repo);
+    repo.commit("fix layering");
+    let (code, report) = repo.json(&["routine", "run", "nightly", "--dispatch"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["changes"]["fixed"].as_array().unwrap().len(), 1);
+    let (_, findings) = repo.json(&["findings", "--status", "fixed"]);
+    assert_eq!(findings[0]["status"], "fixed");
+    assert_eq!(
+        lines("dispatched.jsonl").len(),
+        2,
+        "fixed findings are never dispatched again"
+    );
+}

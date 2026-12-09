@@ -90,6 +90,7 @@ identifier!(PolicyId);
 identifier!(PluginId);
 identifier!(FeatureId);
 identifier!(GateId);
+identifier!(RoutineId);
 
 impl PolicyId {
     pub fn repository() -> Self {

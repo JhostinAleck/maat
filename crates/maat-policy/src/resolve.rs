@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use maat_domain::{Digest, GateId, PluginId, PolicyId, Requirement, RuleId};
+use maat_domain::{Digest, GateId, PluginId, PolicyId, Requirement, RoutineId, RuleId};
 use maat_trust::{GateRequirement, GateSpec};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use crate::date::Date;
-use crate::document::{ExceptionSpec, HookEvent, PluginSpec, PolicyDocument, RuleSpec};
+use crate::document::{
+    ExceptionSpec, HookEvent, PluginSpec, PolicyDocument, RoutineSpec, RuleSpec,
+};
 
 #[derive(Debug, Clone)]
 pub struct Layer {
@@ -64,6 +66,8 @@ pub struct ResolvedPolicy {
     pub rules: BTreeMap<RuleId, ResolvedRule>,
     pub gates: BTreeMap<GateId, BTreeSet<RuleId>>,
     pub hooks: BTreeMap<HookEvent, BTreeSet<RuleId>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub routines: BTreeMap<RoutineId, RoutineSpec>,
 }
 
 impl ResolvedPolicy {
@@ -124,6 +128,14 @@ pub enum PolicyError {
         context: String,
         source_name: String,
     },
+    #[error(
+        "{source_name}: routine `{routine}` is already defined by {defined_by} and cannot be redefined"
+    )]
+    RoutineRedefined {
+        routine: RoutineId,
+        source_name: String,
+        defined_by: String,
+    },
     #[error("{source_name}: exception for `{rule}` needs a non-empty reason")]
     ExceptionWithoutReason { rule: RuleId, source_name: String },
 }
@@ -177,6 +189,7 @@ struct Resolver {
     expired: BTreeMap<RuleId, Vec<ResolvedException>>,
     gates: BTreeMap<GateId, BTreeSet<RuleId>>,
     hooks: BTreeMap<HookEvent, BTreeSet<RuleId>>,
+    routines: BTreeMap<RoutineId, (RoutineSpec, String)>,
 }
 
 impl Resolver {
@@ -200,6 +213,22 @@ impl Resolver {
                 .entry(*event)
                 .or_default()
                 .extend(rules.iter().cloned());
+        }
+        for (id, spec) in &layer.document.routines {
+            match self.routines.get(id) {
+                Some((existing, defined_by)) if existing != spec => {
+                    self.errors.push(PolicyError::RoutineRedefined {
+                        routine: id.clone(),
+                        source_name: layer.source.clone(),
+                        defined_by: defined_by.clone(),
+                    });
+                }
+                Some(_) => {}
+                None => {
+                    self.routines
+                        .insert(id.clone(), (spec.clone(), layer.source.clone()));
+                }
+            }
         }
     }
 
@@ -327,7 +356,18 @@ impl Resolver {
             .hooks
             .iter()
             .map(|(e, r)| (format!("hooks.{}", e.as_str()), r));
-        for (context, required) in gate_refs.chain(hook_refs) {
+        let routine_rules: Vec<(String, BTreeSet<RuleId>)> = self
+            .routines
+            .iter()
+            .map(|(id, (spec, _))| {
+                (
+                    format!("routines.{id}"),
+                    spec.rules.iter().cloned().collect(),
+                )
+            })
+            .collect();
+        let routine_refs = routine_rules.iter().map(|(c, r)| (c.clone(), r));
+        for (context, required) in gate_refs.chain(hook_refs).chain(routine_refs) {
             for rule in required.iter().filter(|r| !rules.contains_key(*r)) {
                 self.errors.push(PolicyError::UnknownRule {
                     rule: rule.clone(),
@@ -342,6 +382,11 @@ impl Resolver {
                 rules,
                 gates: self.gates,
                 hooks: self.hooks,
+                routines: self
+                    .routines
+                    .into_iter()
+                    .map(|(id, (spec, _))| (id, spec))
+                    .collect(),
             })
         } else {
             Err(self.errors)

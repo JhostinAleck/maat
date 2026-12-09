@@ -840,6 +840,7 @@ dependencies = [
  "maat-machines",
  "maat-policy",
  "maat-protocol",
+ "maat-routines",
  "maat-trust",
  "schemars",
  "serde",
@@ -946,6 +947,18 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "maat-routines"
+version = "0.1.0"
+dependencies = [
+ "maat-domain",
+ "proptest",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

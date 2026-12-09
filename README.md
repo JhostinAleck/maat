@@ -31,6 +31,7 @@ maat gate evaluate merge    # BLOCK
 | `maat feature list` / `maat feature inspect <id>` | Navigate the feature map and each feature's verification status |
 | `maat machine inspect <file>` / `maat machine paths <file>` | Analyze an XState v5 JSON state machine / generate event sequences covering every transition |
 | Plugin `conformance` + `@maat/playwright` | Replay every transition with Playwright and check the running app follows its state machine |
+| `maat routine run <id> [--dispatch]` / `maat findings` | Outer loop: run long verifications, record findings, dispatch to agents within a budget, escalate to people |
 | `maat mcp` | Model Context Protocol server over stdio for agents (`claude mcp add maat -- maat mcp`) |
 | `maat ui [--port 7357]` | Read-only web UI on 127.0.0.1: feature map, each feature with why it fails, and gate status |
 | `maat schema <name>` | Print the JSON Schema of a MAAT document |
@@ -59,6 +60,7 @@ cd ui && pnpm dev     # run the UI
 - [Feature map](docs/FEATURE_MAP.md)
 - [MCP server](docs/MCP.md)
 - [State machines](docs/STATE_MACHINES.md)
+- [Outer loop](docs/OUTER_LOOP.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture decision records](docs/adr/)
 

@@ -61,6 +61,15 @@
         }
       }
     },
+    "routines": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$": {
+          "$ref": "#/$defs/RoutineSpec"
+        }
+      }
+    },
     "rules": {
       "type": "object",
       "additionalProperties": false,
@@ -174,6 +183,49 @@
       "enum": [
         "recommended",
         "mandatory"
+      ]
+    },
+    "RoutineSpec": {
+      "type": "object",
+      "properties": {
+        "cooldown_minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "dispatch": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "escalate": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_attempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rules"
       ]
     },
     "RuleId": {

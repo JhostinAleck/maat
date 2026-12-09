@@ -23,6 +23,8 @@ pub enum EngineError {
     Git { args: String, message: String },
     #[error("unknown rule `{0}`")]
     UnknownRule(String),
+    #[error("unknown routine `{0}`")]
+    UnknownRoutine(String),
     #[error("unknown gate `{0}`")]
     UnknownGate(String),
     #[error("{0} already exists; use --force to overwrite")]

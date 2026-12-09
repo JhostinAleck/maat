@@ -239,3 +239,31 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn routines_are_collected_validated_and_immutable() {
+    let base =
+        format!("{ORG}\n[routines.nightly]\nrules = [\"architecture.layers\"]\nmax_attempts = 2\n");
+    let policy = resolve(&[layer("org.toml", &base)], today()).unwrap();
+    let nightly = &policy.routines[&maat_domain::RoutineId::new("nightly").unwrap()];
+    assert_eq!(nightly.max_attempts, Some(2));
+
+    let redefined = layer(
+        "maat.toml",
+        "version = 1\n[routines.nightly]\nrules = [\"architecture.naming\"]\n",
+    );
+    let errors = resolve(&[layer("org.toml", &base), redefined], today()).unwrap_err();
+    assert!(matches!(
+        errors.as_slice(),
+        [PolicyError::RoutineRedefined { .. }]
+    ));
+
+    let dangling = layer(
+        "maat.toml",
+        "version = 1\n[routines.weekly]\nrules = [\"no.such-rule\"]\n",
+    );
+    let errors = resolve(&[layer("org.toml", ORG), dangling], today()).unwrap_err();
+    assert!(
+        matches!(errors.as_slice(), [PolicyError::UnknownRule { context, .. }] if context == "routines.weekly")
+    );
+}

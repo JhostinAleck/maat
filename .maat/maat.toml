@@ -40,6 +40,18 @@ requirement = "mandatory"
 locked = true
 config = { machine = "packages/maat-playwright/e2e/order.json", run = ["pnpm", "exec", "playwright", "test"], cwd = "packages/maat-playwright", min_coverage = 1.0, timeout_ms = 900000 }
 
+[rules."fuzz.properties"]
+plugin = "command"
+requirement = "recommended"
+locked = true
+config = { run = ["cargo", "test", "--locked", "--quiet", "-p", "maat-trust", "-p", "maat-policy", "-p", "maat-machines", "-p", "maat-routines"], env = { PROPTEST_CASES = "4096" }, timeout_ms = 1500000 }
+
+[rules."fuzz.xstate-differential"]
+plugin = "command"
+requirement = "recommended"
+locked = true
+config = { run = ["pnpm", "test"], cwd = "packages/maat-playwright", env = { MAAT_DIFF_RUNS = "3000" }, timeout_ms = 1500000 }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -74,3 +86,8 @@ require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui
 [hooks]
 "commit.before" = ["architecture.ui-layers", "features.anchors"]
 "merge.before" = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui", "tests.playwright-package", "conformance.order-demo"]
+
+[routines.nightly]
+rules = ["fuzz.properties", "fuzz.xstate-differential", "conformance.order-demo"]
+max_attempts = 3
+cooldown_minutes = 720
