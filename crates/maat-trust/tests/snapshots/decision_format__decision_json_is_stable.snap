@@ -1,0 +1,38 @@
+---
+source: crates/maat-trust/tests/decision_format.rs
+expression: "evaluate(&gate, &commit(0), &ev)"
+---
+{
+  "gate": "merge",
+  "subject": {
+    "kind": "git_commit",
+    "sha": "0000000000000000000000000000000000000000"
+  },
+  "verdict": "block",
+  "results": [
+    {
+      "rule": "arch.cycles",
+      "requirement": "mandatory",
+      "accept_non_deterministic": false,
+      "status": "satisfied",
+      "evidence": [
+        "sha256:00000002"
+      ]
+    },
+    {
+      "rule": "arch.layers",
+      "requirement": "mandatory",
+      "accept_non_deterministic": false,
+      "status": "violated",
+      "evidence": [
+        "sha256:00000001"
+      ]
+    },
+    {
+      "rule": "style.naming",
+      "requirement": "recommended",
+      "accept_non_deterministic": true,
+      "status": "missing"
+    }
+  ]
+}

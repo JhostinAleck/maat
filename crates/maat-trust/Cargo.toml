@@ -1,0 +1,23 @@
+[package]
+name = "maat-trust"
+description = "MAAT gate evaluation: decides from requirements and evidence. Pure and fail-closed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+maat-domain.workspace = true
+serde.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest.workspace = true
+insta.workspace = true
+
+[lints]
+workspace = true

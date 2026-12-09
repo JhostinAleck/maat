@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "sha256:02",
+  "rule": "architecture.layers",
+  "policy": {
+    "id": "organization.base",
+    "digest": "sha256:aa"
+  },
+  "verifier": {
+    "plugin": "architecture",
+    "version": "0.1.0"
+  },
+  "subject": {
+    "kind": "git_commit",
+    "sha": "abababababababababababababababababababab"
+  },
+  "inputs": "sha256:bb",
+  "outcome": "passed",
+  "assurance": "static_analysis",
+  "duration_ms": 12,
+  "recorded_at_ms": 1765300000000
+}

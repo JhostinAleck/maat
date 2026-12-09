@@ -1,0 +1,65 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use serde_json::Value;
+
+const ALLOWED: &[(&str, &[&str])] = &[
+    ("maat-domain", &["serde", "schemars", "thiserror"]),
+    (
+        "maat-trust",
+        &["maat-domain", "serde", "schemars", "thiserror"],
+    ),
+    (
+        "maat-cli",
+        &[
+            "maat-domain",
+            "maat-trust",
+            "serde",
+            "serde_json",
+            "schemars",
+            "anyhow",
+            "clap",
+        ],
+    ),
+    ("xtask", &["maat-cli", "serde_json", "anyhow"]),
+];
+
+pub(crate) fn run() -> Result<()> {
+    let output = Command::new(env!("CARGO"))
+        .args(["metadata", "--format-version", "1", "--no-deps", "--locked"])
+        .current_dir(crate::root())
+        .output()?;
+    if !output.status.success() {
+        bail!(
+            "cargo metadata failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let metadata: Value = serde_json::from_slice(&output.stdout)?;
+    let allowed: BTreeMap<&str, BTreeSet<&str>> = ALLOWED
+        .iter()
+        .map(|(krate, deps)| (*krate, deps.iter().copied().collect()))
+        .collect();
+
+    let mut violations = Vec::new();
+    for package in metadata["packages"].as_array().context("packages")? {
+        let name = package["name"].as_str().context("package name")?;
+        let Some(permitted) = allowed.get(name) else {
+            violations.push(format!("{name}: crate not declared in xtask/src/arch.rs"));
+            continue;
+        };
+        for dep in package["dependencies"].as_array().context("dependencies")? {
+            let dep_name = dep["name"].as_str().context("dependency name")?;
+            let is_dev = dep["kind"].as_str() == Some("dev");
+            if !is_dev && !permitted.contains(dep_name) {
+                violations.push(format!("{name} -> {dep_name}: dependency not allowed"));
+            }
+        }
+    }
+    if !violations.is_empty() {
+        bail!("architecture violations:\n  {}", violations.join("\n  "));
+    }
+    println!("arch: ok");
+    Ok(())
+}

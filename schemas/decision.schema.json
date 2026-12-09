@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision",
+  "type": "object",
+  "properties": {
+    "gate": {
+      "$ref": "#/$defs/GateId"
+    },
+    "rejected_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Digest"
+      },
+      "uniqueItems": true
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RequirementResult"
+      }
+    },
+    "subject": {
+      "$ref": "#/$defs/Subject"
+    },
+    "verdict": {
+      "$ref": "#/$defs/Verdict"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "gate",
+    "subject",
+    "verdict",
+    "results"
+  ],
+  "$defs": {
+    "Digest": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+:[0-9a-f]+$"
+    },
+    "GateId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RequirementResult": {
+      "type": "object",
+      "properties": {
+        "accept_non_deterministic": {
+          "type": "boolean"
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "satisfied"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "violated"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "untrusted"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "inconclusive"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "missing"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        }
+      ],
+      "required": [
+        "rule",
+        "requirement",
+        "accept_non_deterministic"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "git_commit"
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sha"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "kind": {
+              "type": "string",
+              "const": "working_tree"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "digest"
+          ]
+        }
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "block",
+        "require_verification"
+      ]
+    }
+  }
+}

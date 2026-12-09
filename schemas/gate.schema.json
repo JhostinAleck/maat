@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GateSpec",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/GateId"
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GateRequirement"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "requires"
+  ],
+  "$defs": {
+    "GateId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "GateRequirement": {
+      "type": "object",
+      "properties": {
+        "accept_non_deterministic": {
+          "type": "boolean",
+          "default": false
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "requirement"
+      ]
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    }
+  }
+}

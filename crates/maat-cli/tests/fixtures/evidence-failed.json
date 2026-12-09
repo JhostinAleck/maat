@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "sha256:01",
+  "rule": "architecture.layers",
+  "policy": {
+    "id": "organization.base",
+    "digest": "sha256:aa"
+  },
+  "verifier": {
+    "plugin": "architecture",
+    "version": "0.1.0"
+  },
+  "subject": {
+    "kind": "git_commit",
+    "sha": "abababababababababababababababababababab"
+  },
+  "inputs": "sha256:bb",
+  "outcome": "failed",
+  "assurance": "static_analysis",
+  "duration_ms": 12,
+  "recorded_at_ms": 1765300000000,
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "domain imports infrastructure",
+      "location": {
+        "path": "src/domain/order.ts",
+        "start": {
+          "line": 3,
+          "column": 1
+        }
+      },
+      "help": "depend on a port in src/domain/ports instead"
+    }
+  ],
+  "reproduce": {
+    "command": [
+      "maat",
+      "check",
+      "architecture.layers"
+    ]
+  }
+}

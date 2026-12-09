@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b81b5219df1897499b603dc923d385ef6c01f9dc27c441e79134e9021ba4d02f # shrinks to gate = GateSpec { id: GateId("merge"), requires: [GateRequirement { rule: RuleId("arch.layers"), requirement: Mandatory, accept_non_deterministic: false }, GateRequirement { rule: RuleId("arch.layers"), requirement: Mandatory, accept_non_deterministic: false }] }, ev = [Evidence { schema_version: 1, id: Digest("sha256:00000000"), rule: RuleId("arch.layers"), policy: PolicyRef { id: PolicyId("organization.base"), digest: Digest("sha256:aa") }, verifier: VerifierRef { plugin: PluginId("architecture"), version: "0.1.0", engine: None }, subject: GitCommit { sha: "0000000000000000000000000000000000000000" }, inputs: Digest("sha256:bb"), outcome: NotApplicable, assurance: RuntimeObserved, scope: Scope { paths: [], features: [], bounds: None, assumptions: [] }, duration_ms: 1, recorded_at_ms: 0, diagnostics: [], artifacts: [], reproduce: Some(Reproduction { command: ["maat", "check"], cwd: None }) }]

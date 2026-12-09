@@ -1,0 +1,6 @@
+{
+  "id": "merge",
+  "requires": [
+    { "rule": "architecture.layers", "requirement": "mandatory" }
+  ]
+}

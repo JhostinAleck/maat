@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.snap linguist-generated
+schemas/*.json linguist-generated
+ui/src/generated/** linguist-generated
+ui/pnpm-lock.yaml linguist-generated

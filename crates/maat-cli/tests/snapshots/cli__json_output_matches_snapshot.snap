@@ -1,0 +1,23 @@
+---
+source: crates/maat-cli/tests/cli.rs
+expression: out
+---
+{
+  "gate": "merge",
+  "subject": {
+    "kind": "git_commit",
+    "sha": "abababababababababababababababababababab"
+  },
+  "verdict": "block",
+  "results": [
+    {
+      "rule": "architecture.layers",
+      "requirement": "mandatory",
+      "accept_non_deterministic": false,
+      "status": "violated",
+      "evidence": [
+        "sha256:01"
+      ]
+    }
+  ]
+}
