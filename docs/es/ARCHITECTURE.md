@@ -27,7 +27,7 @@ maat-plugin-command       ejecuta un comando declarado, como una suite de prueba
 maat-features             mapa de features: documentos, anclas verificables, estado y el plugin features
 maat-plugin-architecture  límites de importación entre capas para JS/TS, usando oxc
 maat-engine               carga del workspace, sujeto git, host de plugins, almacén de evidencia, check y gate
-maat-cli                  el binario `maat`
+maat-cli                  el binario `maat`, incluido el servidor `maat ui` con la UI embebida al compilar
 xtask                     automatización de este repositorio
 ui                        aplicación web (Vite + React + TypeScript)
 ```

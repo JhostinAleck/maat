@@ -29,6 +29,7 @@ maat gate evaluate merge    # BLOCK
 | `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide si el código actual puede continuar |
 | `maat policy resolve` / `maat policy diff --base REV` | Muestra las reglas efectivas y su origen / lista los debilitamientos de políticas |
 | `maat feature list` / `maat feature inspect <id>` | Recorre el mapa de features y el estado de verificación de cada una |
+| `maat ui [--port 7357]` | UI web de solo lectura en 127.0.0.1: mapa de features, cada feature con el motivo de sus fallos y el estado del gate |
 | `maat schema <name>` | Imprime el JSON Schema de un documento de MAAT |
 
 Códigos de salida: `0` allow, `1` error de MAAT, `2` uso, `10` block, `11` se requiere verificación, `12` se requiere aprobación.

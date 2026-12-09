@@ -67,6 +67,7 @@ export interface Position {
 }
 export interface FeatureRule {
   defined: boolean;
+  diagnostics?: Diagnostic[];
   evidence?: Digest | null;
   outcome?: Outcome | null;
   rule: RuleId;

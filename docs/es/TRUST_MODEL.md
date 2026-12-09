@@ -32,6 +32,7 @@
 | T7 | Una opinión de un LLM se presenta como prueba | `Assurance` explícito; los gates rechazan evidencia no determinista salvo que el requisito la acepte. **Implementado y probado.** |
 | T8 | Un verificador inestable se reintenta hasta que pasa | Un `failed` sobre un sujeto bloquea incluso si existe un `passed` posterior para el mismo sujeto. **Implementado y probado.** |
 | T9 | Un plugin malicioso lee secretos o la red | Los plugins son explícitamente confiables; el host limpia el entorno dejando una lista de permitidos, aplica timeouts y limita la salida; los comandos `maat` ejecutan el binario actual, no uno encontrado en el `PATH`. **Parcial** ([ADR-0012](adr/0012-bundled-plugins.md)). Pendiente: aislamiento del sistema de archivos y de la red. |
+| T11 | Un sitio web lee datos del repositorio a través de `maat ui` | El servidor escucha solo en 127.0.0.1, rechaza las peticiones cuyo `Host` no sea `127.0.0.1` o `localhost` (DNS rebinding), acepta solo `GET`, no envía encabezados CORS y define una Content Security Policy restrictiva. **Implementado y probado.** |
 | T10 | La cadena de suministro del propio MAAT | Toolchains fijadas, `Cargo.lock` y `pnpm-lock.yaml` aplicados con `--locked`/`--frozen-lockfile`, GitHub Actions fijadas por SHA. Pendiente: `cargo-deny` y builds reproducibles. |
 
 ## Riesgos residuales aceptados por ahora

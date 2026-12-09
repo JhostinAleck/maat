@@ -1,0 +1,14 @@
+version = 1
+id = "ui.feature-map"
+title = "Browse the feature map"
+description = "Lists features with their verification status and shows each feature's rules, anchors and problems, served locally by maat ui."
+owner = "maat-ui"
+risk = "low"
+actors = ["developer"]
+depends_on = ["ui.gate-view"]
+rules = ["architecture.ui-layers", "tests.ui", "tests.rust"]
+
+[anchors]
+files = ["ui/src/features/FeatureMapView.tsx", "ui/src/features/FeatureView.tsx", "crates/maat-cli/src/ui.rs"]
+tests = ["ui/src/features/FeatureViews.test.tsx"]
+contains = [{ path = "crates/maat-cli/src/ui.rs", text = "pub fn host_allowed" }]

@@ -91,6 +91,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "schemars",
             "anyhow",
             "clap",
+            "tiny_http",
         ],
     ),
     ("xtask", &["maat-cli", "serde_json", "anyhow"]),

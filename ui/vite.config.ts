@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   build: { outDir: "dist", emptyOutDir: true },
+  server: { proxy: { "/api": "http://127.0.0.1:7357" } },
   test: {
     environment: "jsdom",
     globals: true,

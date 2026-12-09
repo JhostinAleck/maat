@@ -1,4 +1,5 @@
 import type { Requirement, RequirementResult, Verdict } from "../generated/decision";
+import type { FeatureStatus, Outcome, Risk } from "../generated/feature-map";
 
 export interface Messages {
   loading: string;
@@ -10,6 +11,25 @@ export interface Messages {
   columns: { rule: string; level: string; status: string };
   commit: (sha: string) => string;
   workingTree: (digest: string) => string;
+  nav: { features: string; gate: string };
+  features: {
+    title: string;
+    empty: string;
+    columns: { status: string; feature: string; owner: string; risk: string };
+    problems: string;
+    rules: string;
+    anchors: string;
+    dependsOn: string;
+    actors: string;
+    noEvidence: string;
+    undefinedRule: string;
+    back: string;
+    notFound: (id: string) => string;
+  };
+  featureStatus: Record<FeatureStatus, string>;
+  risk: Record<Risk, string>;
+  outcome: Record<Outcome, string>;
+  pageNotFound: string;
 }
 
 const en: Messages = {
@@ -33,6 +53,37 @@ const en: Messages = {
   columns: { rule: "Rule", level: "Level", status: "Status" },
   commit: (sha) => `commit ${sha}`,
   workingTree: (digest) => `working tree ${digest}`,
+  nav: { features: "Features", gate: "Merge gate" },
+  features: {
+    title: "Feature map",
+    empty: "No features declared in .maat/features.",
+    columns: { status: "Status", feature: "Feature", owner: "Owner", risk: "Risk" },
+    problems: "Problems",
+    rules: "Rules",
+    anchors: "Anchors",
+    dependsOn: "Depends on",
+    actors: "Actors",
+    noEvidence: "No evidence for this code",
+    undefinedRule: "Not defined by the policy",
+    back: "All features",
+    notFound: (id) => `Unknown feature ${id}`,
+  },
+  featureStatus: {
+    broken: "Broken",
+    failing: "Failing",
+    verified: "Verified",
+    unverified: "Unverified",
+  },
+  risk: { low: "Low", medium: "Medium", high: "High", critical: "Critical" },
+  outcome: {
+    passed: "Passed",
+    failed: "Failed",
+    skipped: "Skipped",
+    unknown: "Unknown",
+    error: "Error",
+    not_applicable: "Not applicable",
+  },
+  pageNotFound: "Page not found",
 };
 
 const es: Messages = {
@@ -56,6 +107,37 @@ const es: Messages = {
   columns: { rule: "Regla", level: "Nivel", status: "Estado" },
   commit: (sha) => `commit ${sha}`,
   workingTree: (digest) => `árbol de trabajo ${digest}`,
+  nav: { features: "Features", gate: "Gate de merge" },
+  features: {
+    title: "Mapa de features",
+    empty: "No hay features declaradas en .maat/features.",
+    columns: { status: "Estado", feature: "Feature", owner: "Responsable", risk: "Riesgo" },
+    problems: "Problemas",
+    rules: "Reglas",
+    anchors: "Anclas",
+    dependsOn: "Depende de",
+    actors: "Actores",
+    noEvidence: "Sin evidencia para este código",
+    undefinedRule: "No la define la política",
+    back: "Todas las features",
+    notFound: (id) => `Feature desconocida ${id}`,
+  },
+  featureStatus: {
+    broken: "Rota",
+    failing: "Falla",
+    verified: "Verificada",
+    unverified: "Sin verificar",
+  },
+  risk: { low: "Bajo", medium: "Medio", high: "Alto", critical: "Crítico" },
+  outcome: {
+    passed: "Pasó",
+    failed: "Falló",
+    skipped: "Omitida",
+    unknown: "Desconocido",
+    error: "Error",
+    not_applicable: "No aplica",
+  },
+  pageNotFound: "Página no encontrada",
 };
 
 export const locales = { en, es } as const;

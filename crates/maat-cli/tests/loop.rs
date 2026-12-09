@@ -404,3 +404,88 @@ fn feature_status_follows_anchors_and_evidence() {
     assert_eq!(code, 1);
     assert!(err.contains("unknown feature"), "{err}");
 }
+
+struct Server(std::process::Child, u16);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn serve(repo: &Repo) -> Server {
+    use std::io::BufRead;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_maat"))
+        .args(["ui", "--port", "0"])
+        .current_dir(repo.root())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    std::io::BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let port = line.trim().rsplit(':').next().unwrap().parse().unwrap();
+    Server(child, port)
+}
+
+fn http(port: u16, method: &str, path: &str, host: &str) -> (u16, String) {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let status = response.split(' ').nth(1).unwrap().parse().unwrap();
+    let body = response
+        .split_once("\r\n\r\n")
+        .map_or_else(String::new, |(_, b)| b.to_owned());
+    (status, body)
+}
+
+#[test]
+fn ui_server_is_local_read_only_and_serves_the_api() {
+    let repo = Repo::new();
+    repo.maat(&["check"]);
+    let server = serve(&repo);
+    let host = format!("127.0.0.1:{}", server.1);
+
+    let (status, body) = http(server.1, "GET", "/api/feature-map", &host);
+    assert_eq!(status, 200, "{body}");
+    let map: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(map["features"][0]["feature"]["id"], "orders.place");
+    assert_eq!(map["features"][0]["status"], "failing");
+
+    let (status, body) = http(
+        server.1,
+        "GET",
+        "/api/gates/merge",
+        &format!("localhost:{}", server.1),
+    );
+    assert_eq!(status, 200, "{body}");
+    let gate: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(gate["decision"]["verdict"], "block");
+
+    let (status, body) = http(server.1, "GET", "/", &host);
+    assert_eq!(status, 200);
+    assert!(
+        body.contains("<html") || body.contains("<!doctype html"),
+        "{body}"
+    );
+
+    assert_eq!(
+        http(server.1, "GET", "/api/feature-map", "evil.example:80").0,
+        403
+    );
+    assert_eq!(http(server.1, "POST", "/api/feature-map", &host).0, 405);
+    assert_eq!(http(server.1, "GET", "/api/nope", &host).0, 404);
+    assert_eq!(http(server.1, "GET", "/api/gates/nope", &host).0, 404);
+    assert_eq!(
+        http(server.1, "GET", "/api/gates/Not%20An%20Id", &host).0,
+        400
+    );
+}

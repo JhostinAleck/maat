@@ -204,6 +204,12 @@
         "defined": {
           "type": "boolean"
         },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        },
         "evidence": {
           "anyOf": [
             {

@@ -65,6 +65,11 @@ enum Command {
         about = "Explain a rule: where it comes from, where it applies and its latest result"
     )]
     Explain { rule: String },
+    #[command(about = "Serve the read-only web UI on 127.0.0.1")]
+    Ui {
+        #[arg(long, default_value_t = 7357)]
+        port: u16,
+    },
     #[command(subcommand, about = "Navigate the feature map")]
     Feature(FeatureCommand),
     #[command(subcommand, about = "Run or install hooks")]
@@ -248,6 +253,10 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
         Command::Feature(command) => run_feature(&dir, command, format),
+        Command::Ui { port } => {
+            crate::ui::serve(&dir, port)?;
+            Ok(EXIT_OK)
+        }
         Command::Schema { name } => {
             let schema =
                 schema::by_name(&name).with_context(|| format!("unknown schema {name}"))?;

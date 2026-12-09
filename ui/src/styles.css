@@ -1,0 +1,153 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --text: #1d1d1b;
+  --muted: #6b6a66;
+  --border: #e2e0da;
+  --accent: #2f5d8a;
+  --ok: #1f7a4d;
+  --ok-bg: #e3f3ea;
+  --bad: #a8322d;
+  --bad-bg: #f8e4e2;
+  --warn: #8a5a00;
+  --warn-bg: #f7ecd6;
+  --neutral-bg: #ecebe7;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161614;
+    --surface: #1f1f1c;
+    --text: #ecebe7;
+    --muted: #a3a19b;
+    --border: #34332f;
+    --accent: #8ab4e0;
+    --ok: #7fd1a5;
+    --ok-bg: #1d3328;
+    --bad: #f0928c;
+    --bad-bg: #3d2120;
+    --warn: #e7c071;
+    --warn-bg: #3a2f17;
+    --neutral-bg: #2b2a27;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+}
+
+.topbar {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.topbar a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--neutral-bg);
+}
+
+.badge[data-tone="ok"] {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.badge[data-tone="bad"] {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+
+.badge[data-tone="warn"] {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.badge-large {
+  font-size: 1rem;
+  padding: 0.25rem 0.8rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
+
+li[data-severity="error"] {
+  color: var(--bad);
+}
+
+@media (max-width: 600px) {
+  th:nth-child(3),
+  td:nth-child(3) {
+    display: none;
+  }
+}

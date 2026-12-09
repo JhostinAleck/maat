@@ -1,37 +1,109 @@
-import { useEffect, useState } from "react";
-import type { Decision } from "./generated/decision";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { api } from "./api/client";
+import { useResource, type Resource } from "./api/useResource";
+import { FeatureMapView } from "./features/FeatureMapView";
+import { FeatureView } from "./features/FeatureView";
 import { GateDecision } from "./gate/GateDecision";
 import { useMessages } from "./i18n/context";
+import { href, parseRoute, type Route } from "./routing/route";
 
-type State =
-  { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; decision: Decision };
-
-export function App() {
-  const t = useMessages();
-  const [state, setState] = useState<State>({ kind: "loading" });
-
+function useHashRoute(): Route {
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("./api/decision", { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-        setState({ kind: "ready", decision: (await res.json()) as Decision });
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
-      });
+    const onChange = () => {
+      setRoute(parseRoute(window.location.hash));
+    };
+    window.addEventListener("hashchange", onChange);
     return () => {
-      controller.abort();
+      window.removeEventListener("hashchange", onChange);
     };
   }, []);
+  return route;
+}
 
-  switch (state.kind) {
+function Loaded<T>({
+  resource,
+  children,
+}: {
+  resource: Resource<T>;
+  children: (value: T) => ReactNode;
+}) {
+  const t = useMessages();
+  switch (resource.kind) {
     case "loading":
       return <p>{t.loading}</p>;
     case "error":
-      return <p role="alert">{t.loadFailed(state.message)}</p>;
+      return <p role="alert">{t.loadFailed(resource.message)}</p>;
     case "ready":
-      return <GateDecision decision={state.decision} />;
+      return <>{children(resource.value)}</>;
   }
+}
+
+function FeaturesPage({ id }: { id?: string }) {
+  const t = useMessages();
+  const resource = useResource(api.featureMap, "feature-map");
+  return (
+    <Loaded resource={resource}>
+      {(report) => {
+        if (id === undefined) return <FeatureMapView report={report} />;
+        const feature = report.features.find((f) => f.feature.id === id);
+        return feature ? (
+          <FeatureView report={feature} />
+        ) : (
+          <p role="alert">{t.features.notFound(id)}</p>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+function GatePage({ id }: { id: string }) {
+  const load = useCallback((signal: AbortSignal) => api.gate(id, signal), [id]);
+  const resource = useResource(load, `gate:${id}`);
+  return (
+    <Loaded resource={resource}>{(report) => <GateDecision decision={report.decision} />}</Loaded>
+  );
+}
+
+function Page({ route }: { route: Route }) {
+  const t = useMessages();
+  switch (route.kind) {
+    case "features":
+      return <FeaturesPage />;
+    case "feature":
+      return <FeaturesPage id={route.id} />;
+    case "gate":
+      return <GatePage id={route.id} />;
+    case "not-found":
+      return <p role="alert">{t.pageNotFound}</p>;
+  }
+}
+
+export function App() {
+  const t = useMessages();
+  const route = useHashRoute();
+  return (
+    <>
+      <header className="topbar">
+        <strong>MAAT</strong>
+        <nav>
+          <a
+            href={href({ kind: "features" })}
+            aria-current={route.kind !== "gate" ? "page" : undefined}
+          >
+            {t.nav.features}
+          </a>
+          <a
+            href={href({ kind: "gate", id: "merge" })}
+            aria-current={route.kind === "gate" ? "page" : undefined}
+          >
+            {t.nav.gate}
+          </a>
+        </nav>
+      </header>
+      <main>
+        <Page route={route} />
+      </main>
+    </>
+  );
 }

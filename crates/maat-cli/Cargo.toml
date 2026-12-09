@@ -21,6 +21,7 @@ serde_json.workspace = true
 schemars.workspace = true
 anyhow.workspace = true
 clap.workspace = true
+tiny_http = "0.12"
 
 [dev-dependencies]
 insta.workspace = true

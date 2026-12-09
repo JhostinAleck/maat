@@ -18,6 +18,8 @@ pub struct FeatureRule {
     pub outcome: Option<Outcome>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Digest>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -91,6 +93,9 @@ pub fn feature_map(
                         defined,
                         outcome: evidence.map(|e| e.outcome),
                         evidence: evidence.map(|e| e.id.clone()),
+                        diagnostics: evidence
+                            .filter(|e| !e.outcome.is_satisfying())
+                            .map_or_else(Vec::new, |e| e.diagnostics.clone()),
                     }
                 })
                 .collect();
