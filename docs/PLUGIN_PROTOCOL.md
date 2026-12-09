@@ -36,7 +36,7 @@ A command that starts with `maat` runs the currently executing binary. A command
 
 ## Host guarantees
 
-- Environment cleared except `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TEMP`, `TMP`, `LANG` and `PATHEXT`.
+- Environment cleared to a base allowlist of non-secret system variables (`PATH`, `HOME`, `TMPDIR`, `LANG`, `USERPROFILE`, `SYSTEMROOT`, `ProgramFiles`, `ProgramFiles(x86)`, `APPDATA` and similar; see `BASE_ENV` in `crates/maat-engine/src/host.rs`) plus the variables a plugin declares in `env`, e.g. `env = ["CARGO_HOME"]`. Toolchains need the system variables: without them MSVC linking fails on Windows.
 - Working directory is the repository root.
 - Timeout (default 60 s), after which the process is killed.
 - Stdout capped at 16 MiB, stderr at 64 KiB.

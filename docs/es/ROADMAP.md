@@ -35,7 +35,7 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 - Hecho: `.maat/features/*.toml` con anclas verificables (archivos, pruebas, texto, máquinas, dependencias y reglas), el plugin `features`, `maat feature list` y `maat feature inspect`, y el mapa de features del propio MAAT. Ver [FEATURE_MAP.md](FEATURE_MAP.md).
 - Hecho: el plugin `command` ejecuta suites de pruebas y registra evidencia `tested`. Las features del propio MAAT quedan `verified` gracias a sus pruebas de Rust y de la UI.
 - Hecho: `maat ui`, un servidor de solo lectura en 127.0.0.1 con la UI embebida en el binario: mapa de features, detalle de cada feature con los diagnósticos de las reglas que fallan y estado del gate, en inglés y español.
-- Siguiente: un servidor MCP para que los agentes consulten reglas, features y gates directamente.
+- Hecho: `maat mcp`, un servidor MCP de doble era (2026-07-28, y 2025-11-25 y anteriores) con tools para reglas, features, verificaciones y gates, probado contra los esquemas oficiales. Ver [MCP.md](MCP.md).
 - `maat ui`: servidor local con la UI embebida (mapa de features, detalle y estado de gates).
 - Servidor MCP para agentes.
 

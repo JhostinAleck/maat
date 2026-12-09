@@ -809,6 +809,7 @@ dependencies = [
  "insta",
  "jsonschema",
  "maat-engine",
+ "maat-mcp",
  "maat-plugin-architecture",
  "maat-plugin-command",
  "schemars",
@@ -861,6 +862,18 @@ dependencies = [
  "tempfile",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "maat-mcp"
+version = "0.1.0"
+dependencies = [
+ "jsonschema",
+ "maat-engine",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -1,0 +1,14 @@
+version = 1
+id = "agent.mcp"
+title = "Let agents query and satisfy gates over MCP"
+description = "A dual-era stdio MCP server exposing rules, features, checks and gates, without any power to approve policy changes."
+owner = "maat-core"
+risk = "high"
+actors = ["agent"]
+depends_on = ["gate.evaluate", "policy.resolve"]
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-mcp/src/server.rs", "crates/maat-mcp/src/tools.rs"]
+tests = ["crates/maat-mcp/tests/protocol.rs", "crates/maat-cli/tests/mcp.rs"]
+contains = [{ path = "crates/maat-mcp/src/protocol.rs", text = "\"2026-07-28\"" }]

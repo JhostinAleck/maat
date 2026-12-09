@@ -10,16 +10,50 @@ use maat_protocol::{PROTOCOL_VERSION, VerifyRequest, VerifyResponse};
 pub const DEFAULT_TIMEOUT_MS: u64 = 60_000;
 const MAX_STDOUT: u64 = 16 * 1024 * 1024;
 const MAX_STDERR: u64 = 64 * 1024;
-const PASSTHROUGH_ENV: [&str; 8] = [
+pub const BASE_ENV: [&str; 25] = [
     "PATH",
     "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TERM",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
     "USERPROFILE",
+    "USERNAME",
     "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
     "TEMP",
     "TMP",
-    "LANG",
-    "PATHEXT",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
 ];
+
+pub fn plugin_env(
+    spec: &PluginSpec,
+    lookup: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Vec<(String, std::ffi::OsString)> {
+    let mut names: Vec<&str> = BASE_ENV
+        .iter()
+        .copied()
+        .chain(spec.env.iter().map(String::as_str))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+        .into_iter()
+        .filter_map(|name| lookup(name).map(|value| (name.to_owned(), value)))
+        .collect()
+}
 
 fn program(root: &Path, name: &str, maat_exe: Option<&Path>) -> std::path::PathBuf {
     if let Some(exe) = maat_exe.filter(|_| name == "maat") {
@@ -48,11 +82,7 @@ pub fn run_plugin(
         .args(args)
         .current_dir(root)
         .env_clear()
-        .envs(
-            PASSTHROUGH_ENV
-                .iter()
-                .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
-        )
+        .envs(plugin_env(spec, |name| std::env::var_os(name)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -114,4 +144,30 @@ pub fn run_plugin(
         ));
     }
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugins_receive_base_and_declared_variables_only() {
+        let spec = PluginSpec {
+            command: vec!["x".into()],
+            timeout_ms: None,
+            env: vec!["CARGO_HOME".into(), "PATH".into()],
+        };
+        let present = [
+            "PATH",
+            "PROGRAMFILES(X86)",
+            "CARGO_HOME",
+            "AWS_SECRET_ACCESS_KEY",
+            "GITHUB_TOKEN",
+        ];
+        let env = plugin_env(&spec, |name| {
+            present.contains(&name).then(|| name.to_lowercase().into())
+        });
+        let names: Vec<&str> = env.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, ["CARGO_HOME", "PATH", "PROGRAMFILES(X86)"]);
+    }
 }

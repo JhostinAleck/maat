@@ -26,6 +26,7 @@ maat-protocol             plugin protocol messages (VerifyRequest, VerifyRespons
 maat-plugin-architecture  import boundaries between layers for JS/TS, using oxc
 maat-plugin-command       runs a declared command, such as a test suite, as tested evidence
 maat-features             feature map: documents, verifiable anchors, status, and the features plugin
+maat-mcp                  Model Context Protocol server over stdio for agents
 maat-engine               workspace loading, git subject, plugin host, evidence store, check and gate
 maat-cli                  the `maat` binary, including the `maat ui` server with the UI embedded at build time
 xtask                     automation for this repository

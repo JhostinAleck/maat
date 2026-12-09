@@ -205,3 +205,25 @@ fn status_reflects_anchors_and_rule_evidence() {
     rules.insert(rule("e.f"), Some(Outcome::Failed));
     assert_eq!(status(0, &rules), FeatureStatus::Failing);
 }
+
+#[test]
+fn changed_paths_map_to_the_features_they_touch() {
+    let dir = healthy();
+    let map = maat_features::load(dir.path(), maat_features::DEFAULT_DIR);
+    let paths = vec![
+        "src/payments/pay.ts".to_owned(),
+        "./src/routes.ts".to_owned(),
+        "README.md".to_owned(),
+        ".maat/features/cart.view.toml".to_owned(),
+    ];
+    let touched = maat_features::touched_by(&map, &paths);
+    let ids: Vec<&str> = touched.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(ids, ["cart.view", "checkout.pay"]);
+    let pay = &touched[1];
+    let anchors: Vec<&str> = pay.matches.iter().map(|m| m.anchor.as_str()).collect();
+    assert_eq!(anchors, ["src/payments/**", "src/routes.ts"]);
+    assert_eq!(
+        maat_features::touched_by(&map, &["docs/x.md".to_owned()]),
+        Vec::new()
+    );
+}

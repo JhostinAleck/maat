@@ -102,6 +102,7 @@ export interface Origin {
 }
 export interface PluginSpec {
   command: [string, ...string[]];
+  env?: string[];
   timeout_ms?: number | null;
 }
 export interface ResolvedRule {

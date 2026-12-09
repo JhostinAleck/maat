@@ -36,7 +36,7 @@ Un comando que empieza con `maat` ejecuta el binario que se está ejecutando en 
 
 ## Garantías del host
 
-- Entorno limpiado salvo `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TEMP`, `TMP`, `LANG` y `PATHEXT`.
+- Entorno reducido a una lista base de variables de sistema que no son secretos (`PATH`, `HOME`, `TMPDIR`, `LANG`, `USERPROFILE`, `SYSTEMROOT`, `ProgramFiles`, `ProgramFiles(x86)`, `APPDATA` y similares; ver `BASE_ENV` en `crates/maat-engine/src/host.rs`), más las variables que un plugin declara en `env`, por ejemplo `env = ["CARGO_HOME"]`. Las toolchains necesitan las variables de sistema: sin ellas, el enlazado con MSVC falla en Windows.
 - El directorio de trabajo es la raíz del repositorio.
 - Timeout (60 s por defecto), tras el cual el proceso se termina.
 - Stdout limitado a 16 MiB, stderr a 64 KiB.

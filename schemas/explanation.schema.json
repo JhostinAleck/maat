@@ -302,6 +302,12 @@
           },
           "minItems": 1
         },
+        "env": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "timeout_ms": {
           "type": [
             "integer",

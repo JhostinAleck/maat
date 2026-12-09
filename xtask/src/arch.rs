@@ -81,9 +81,14 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "maat-mcp",
+        &["maat-engine", "serde", "serde_json", "schemars"],
+    ),
+    (
         "maat-cli",
         &[
             "maat-engine",
+            "maat-mcp",
             "maat-plugin-architecture",
             "maat-plugin-command",
             "serde",
