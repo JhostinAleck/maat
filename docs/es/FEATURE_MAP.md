@@ -36,7 +36,7 @@ Un mapa que no se verifica se desactualiza. Cada ancla se comprueba de forma obj
 |---|---|
 | `files`, `tests` | Cada glob coincide con al menos un archivo que git no ignora |
 | `contains` | El archivo existe dentro del repositorio y contiene el texto |
-| `machines` | El archivo existe y es JSON válido (la validación de máquinas de estado llega en la iteración 3) |
+| `machines` | El archivo existe y es una máquina de estado de XState v5 estructuralmente válida (ver [STATE_MACHINES.md](STATE_MACHINES.md)) |
 | `depends_on` | Toda feature referenciada existe, sin ciclos |
 | `rules` | Toda regla está definida por la política |
 

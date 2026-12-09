@@ -36,7 +36,7 @@ A map that is not checked drifts. Every anchor is checked objectively:
 |---|---|
 | `files`, `tests` | Each glob matches at least one file that git does not ignore |
 | `contains` | The file exists inside the repository and contains the text |
-| `machines` | The file exists and is valid JSON (state machine validation arrives in iteration 3) |
+| `machines` | The file exists and is a structurally valid XState v5 state machine (see [STATE_MACHINES.md](STATE_MACHINES.md)) |
 | `depends_on` | Every referenced feature exists, without cycles |
 | `rules` | Every rule is defined by the policy |
 

@@ -1,0 +1,329 @@
+#![allow(clippy::unwrap_used, clippy::panic, clippy::needless_pass_by_value)]
+
+use maat_domain::{Outcome, RuleId};
+use maat_machines::{FindingKind, PassThrough, Properties, Report, analyze, test_paths, verify};
+use maat_protocol::{PROTOCOL_VERSION, VerifyRequest};
+use proptest::prelude::*;
+use serde_json::{Value, json};
+
+fn order() -> Value {
+    json!({
+        "id": "order",
+        "initial": "cart",
+        "states": {
+            "cart": { "on": { "CHECKOUT": "payment" } },
+            "payment": {
+                "initial": "pending",
+                "on": { "CANCEL": "#order.cancelled" },
+                "states": {
+                    "pending": { "invoke": { "src": "charge", "onDone": "#order.paid", "onError": "failed" } },
+                    "failed": { "on": { "RETRY": "pending" } }
+                }
+            },
+            "paid": { "on": { "SHIP": { "target": "shipped", "guard": "inStock" } } },
+            "shipped": { "after": { "86400000": "delivered" } },
+            "delivered": { "type": "final" },
+            "cancelled": { "type": "final" }
+        }
+    })
+}
+
+fn kinds(report: &Report) -> Vec<FindingKind> {
+    report.findings.iter().map(|f| f.kind).collect()
+}
+
+fn has_edge(report: &Report, from: &str, event: &str, to: &str) -> bool {
+    report
+        .edges
+        .iter()
+        .any(|e| e.from == from && e.event == event && e.to == to)
+}
+
+#[test]
+fn a_well_formed_machine_with_satisfied_properties_is_clean() {
+    let props = Properties {
+        forbidden: vec![],
+        must_reach: vec!["delivered".into(), "cancelled".into()],
+        must_pass_through: vec![PassThrough {
+            to: "shipped".into(),
+            via: "paid".into(),
+        }],
+    };
+    let report = analyze(&order(), &props);
+    assert!(report.is_clean(), "{:#?}", report.findings);
+    assert_eq!(report.initial.as_deref(), Some("cart"));
+    assert!(
+        has_edge(&report, "payment.failed", "CANCEL", "cancelled"),
+        "ancestor transitions apply to descendants"
+    );
+    assert!(has_edge(
+        &report,
+        "payment.pending",
+        "invoke.done:charge",
+        "paid"
+    ));
+    assert!(has_edge(
+        &report,
+        "payment.pending",
+        "invoke.error:charge",
+        "payment.failed"
+    ));
+    assert!(has_edge(&report, "shipped", "after:86400000", "delivered"));
+    let ship = report.edges.iter().find(|e| e.event == "SHIP").unwrap();
+    assert_eq!(ship.guard.as_deref(), Some("inStock"));
+}
+
+#[test]
+fn an_unguarded_child_transition_shadows_its_ancestor_but_a_guarded_one_does_not() {
+    let mut m = order();
+    m["states"]["payment"]["states"]["pending"]["on"] = json!({ "CANCEL": "#order.cart" });
+    let report = analyze(&m, &Properties::default());
+    assert!(has_edge(&report, "payment.pending", "CANCEL", "cart"));
+    assert!(!has_edge(&report, "payment.pending", "CANCEL", "cancelled"));
+
+    m["states"]["payment"]["states"]["pending"]["on"] =
+        json!({ "CANCEL": { "target": "#order.cart", "guard": "canUndo" } });
+    let report = analyze(&m, &Properties::default());
+    assert!(has_edge(&report, "payment.pending", "CANCEL", "cart"));
+    assert!(has_edge(&report, "payment.pending", "CANCEL", "cancelled"));
+}
+
+#[test]
+fn bypassing_a_required_state_yields_a_counterexample() {
+    let mut m = order();
+    m["states"]["cart"]["on"]["EXPRESS"] = json!("shipped");
+    let props = Properties {
+        must_pass_through: vec![PassThrough {
+            to: "shipped".into(),
+            via: "paid".into(),
+        }],
+        ..Properties::default()
+    };
+    let report = analyze(&m, &props);
+    let bypass = report
+        .findings
+        .iter()
+        .find(|f| f.kind == FindingKind::Bypass)
+        .unwrap();
+    let events: Vec<&str> = bypass
+        .counterexample
+        .iter()
+        .map(|e| e.event.as_str())
+        .collect();
+    assert_eq!(events, ["EXPRESS"]);
+}
+
+#[test]
+fn reaching_a_forbidden_state_reports_the_path_and_its_guards() {
+    let props = Properties {
+        forbidden: vec!["shipped".into()],
+        ..Properties::default()
+    };
+    let report = analyze(&order(), &props);
+    let hit = report
+        .findings
+        .iter()
+        .find(|f| f.kind == FindingKind::Forbidden)
+        .unwrap();
+    let events: Vec<&str> = hit
+        .counterexample
+        .iter()
+        .map(|e| e.event.as_str())
+        .collect();
+    assert_eq!(events, ["CHECKOUT", "invoke.done:charge", "SHIP"]);
+    assert!(hit.message.contains("[inStock]"), "{}", hit.message);
+}
+
+#[test]
+fn unreachable_states_and_dead_ends_are_reported() {
+    let mut m = order();
+    m["states"]["limbo"] = json!({});
+    m["states"]["cart"]["on"]["HOLD"] = json!("stuck");
+    m["states"]["stuck"] = json!({});
+    let report = analyze(&m, &Properties::default());
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| f.kind == FindingKind::Unreachable && f.state == "limbo")
+    );
+    let dead = report
+        .findings
+        .iter()
+        .find(|f| f.kind == FindingKind::DeadEnd)
+        .unwrap();
+    assert_eq!(dead.state, "stuck");
+    assert_eq!(dead.counterexample.len(), 1);
+}
+
+#[test]
+fn invalid_definitions_and_properties_are_errors() {
+    let mut m = order();
+    m["states"]["cart"]["on"]["X"] = json!("nowhere");
+    assert!(kinds(&analyze(&m, &Properties::default())).contains(&FindingKind::Invalid));
+
+    let root_relative = json!({ "id": "m", "initial": "a", "on": { "GO": "b" }, "states": { "a": {}, "b": { "type": "final" } } });
+    let report = analyze(&root_relative, &Properties::default());
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| f.message.contains("did you mean `.b`")),
+        "{:#?}",
+        report.findings
+    );
+
+    let missing_initial = json!({ "id": "m", "states": { "a": {} } });
+    assert!(
+        kinds(&analyze(&missing_initial, &Properties::default())).contains(&FindingKind::Invalid)
+    );
+
+    let unknown_property = Properties {
+        forbidden: vec!["ghost".into()],
+        ..Properties::default()
+    };
+    assert!(kinds(&analyze(&order(), &unknown_property)).contains(&FindingKind::Invalid));
+}
+
+#[test]
+fn parallel_states_are_unsupported_never_passed() {
+    let m = json!({ "id": "p", "type": "parallel", "states": { "a": {}, "b": {} } });
+    let report = analyze(&m, &Properties::default());
+    assert!(kinds(&report).contains(&FindingKind::Unsupported));
+    assert!(!report.is_clean());
+}
+
+fn plugin(dir: &std::path::Path, config: Value) -> maat_protocol::VerifyResponse {
+    verify(&VerifyRequest {
+        protocol: PROTOCOL_VERSION,
+        rule: RuleId::new("machines.order").unwrap(),
+        config,
+        root: dir.to_string_lossy().into_owned(),
+        exclude: vec![],
+    })
+}
+
+#[test]
+fn the_plugin_reports_outcomes_and_its_assumptions() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("machines")).unwrap();
+    std::fs::write(dir.path().join("machines/order.json"), order().to_string()).unwrap();
+    std::fs::write(
+        dir.path().join("machines/par.json"),
+        json!({ "type": "parallel", "states": { "a": {} } }).to_string(),
+    )
+    .unwrap();
+
+    let ok = plugin(
+        dir.path(),
+        json!({ "machine": "machines/order.json", "must_reach": ["delivered"] }),
+    );
+    assert_eq!(ok.outcome, Outcome::Passed, "{:#?}", ok.diagnostics);
+    assert!(ok.scope.assumptions.iter().any(|a| a.contains("guards")));
+
+    let bad = plugin(
+        dir.path(),
+        json!({ "machine": "machines/order.json", "forbidden": ["shipped"] }),
+    );
+    assert_eq!(bad.outcome, Outcome::Failed);
+    assert!(bad.diagnostics[0].message.contains("CHECKOUT"));
+
+    assert_eq!(
+        plugin(dir.path(), json!({ "machine": "machines/par.json" })).outcome,
+        Outcome::Unknown
+    );
+    assert_eq!(
+        plugin(dir.path(), json!({ "machine": "../escape.json" })).outcome,
+        Outcome::Error
+    );
+    assert_eq!(
+        plugin(dir.path(), json!({ "machine": "machines/missing.json" })).outcome,
+        Outcome::Failed
+    );
+    assert_eq!(
+        plugin(
+            dir.path(),
+            json!({ "machine": "machines/order.json", "typo": 1 })
+        )
+        .outcome,
+        Outcome::Error
+    );
+}
+
+#[test]
+fn test_paths_cover_every_transition() {
+    let paths = test_paths(&order()).unwrap();
+    let report = analyze(&order(), &Properties::default());
+    for edge in &report.edges {
+        assert!(
+            paths
+                .iter()
+                .any(|p| &p.covers == edge && p.steps.last() == Some(edge)),
+            "uncovered {edge:?}"
+        );
+    }
+}
+
+fn flat_machine() -> impl Strategy<Value = Value> {
+    (
+        2usize..7,
+        prop::collection::vec((0usize..7, 0usize..4, 0usize..7, any::<bool>()), 0..14),
+        prop::collection::vec(any::<bool>(), 7),
+    )
+        .prop_map(|(n, edges, finals)| {
+            let mut states = serde_json::Map::new();
+            for (i, is_final) in finals.iter().enumerate().take(n) {
+                let mut on = serde_json::Map::new();
+                for (from, event, to, guarded) in &edges {
+                    if from % n == i {
+                        let target = format!("s{}", to % n);
+                        let value = if *guarded {
+                            json!({ "target": target, "guard": "g" })
+                        } else {
+                            json!(target)
+                        };
+                        on.entry(format!("E{event}")).or_insert(value);
+                    }
+                }
+                let mut state = serde_json::Map::new();
+                if *is_final && on.is_empty() {
+                    state.insert("type".into(), json!("final"));
+                } else if !on.is_empty() {
+                    state.insert("on".into(), Value::Object(on));
+                }
+                states.insert(format!("s{i}"), Value::Object(state));
+            }
+            json!({ "id": "m", "initial": "s0", "states": states })
+        })
+}
+
+fn replay(report: &Report, steps: &[maat_machines::Edge]) -> Option<String> {
+    let mut state = report.initial.clone()?;
+    for step in steps {
+        if step.from != state || !report.edges.contains(step) {
+            return None;
+        }
+        state.clone_from(&step.to);
+    }
+    Some(state)
+}
+
+proptest! {
+    #[test]
+    fn test_paths_and_counterexamples_replay_on_the_graph(m in flat_machine(), forbidden in 0usize..7) {
+        let report = analyze(&m, &Properties::default());
+        let paths = test_paths(&m).unwrap();
+        for path in &paths {
+            prop_assert_eq!(replay(&report, &path.steps), Some(path.covers.to.clone()));
+        }
+        let target = format!("s{}", forbidden % report.states.len());
+        let props = Properties { forbidden: vec![target.clone()], ..Properties::default() };
+        let checked = analyze(&m, &props);
+        for finding in checked.findings.iter().filter(|f| f.kind == FindingKind::Forbidden) {
+            prop_assert_eq!(replay(&checked, &finding.counterexample), Some(target.clone()));
+        }
+        let reachable = paths.iter().any(|p| p.covers.to == target) || target == "s0";
+        let flagged = checked.findings.iter().any(|f| f.kind == FindingKind::Forbidden);
+        prop_assert_eq!(reachable, flagged);
+    }
+}

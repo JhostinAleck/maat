@@ -1,2 +1,20 @@
 version = 1
 extends = ["policies/organization.toml"]
+
+[plugins.machines]
+command = ["maat", "plugin", "exec", "machines"]
+
+[rules."machines.order"]
+plugin = "machines"
+requirement = "mandatory"
+
+[rules."machines.order".config]
+machine = "machines/order.json"
+must_reach = ["delivered", "cancelled"]
+must_pass_through = [{ to = "shipped", via = "paid" }]
+
+[gates.merge]
+require = ["machines.order"]
+
+[hooks]
+"merge.before" = ["machines.order"]

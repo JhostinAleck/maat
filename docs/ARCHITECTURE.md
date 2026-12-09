@@ -25,6 +25,7 @@ maat-policy               TOML policy documents, layered resolution, weakening d
 maat-protocol             plugin protocol messages (VerifyRequest, VerifyResponse)
 maat-plugin-architecture  import boundaries between layers for JS/TS, using oxc
 maat-plugin-command       runs a declared command, such as a test suite, as tested evidence
+maat-machines             XState v5 JSON state machines: graph, checks, counterexamples, test paths
 maat-features             feature map: documents, verifiable anchors, status, and the features plugin
 maat-mcp                  Model Context Protocol server over stdio for agents
 maat-engine               workspace loading, git subject, plugin host, evidence store, check and gate

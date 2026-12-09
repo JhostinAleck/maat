@@ -72,6 +72,8 @@ enum Command {
         #[arg(long, default_value_t = 7357)]
         port: u16,
     },
+    #[command(subcommand, about = "Analyze XState v5 JSON state machines")]
+    Machine(MachineCommand),
     #[command(subcommand, about = "Navigate the feature map")]
     Feature(FeatureCommand),
     #[command(subcommand, about = "Run or install hooks")]
@@ -90,6 +92,16 @@ enum Command {
 }
 
 #[derive(Debug, Subcommand)]
+enum MachineCommand {
+    #[command(about = "Show states, transitions and structural problems")]
+    Inspect { file: PathBuf },
+    #[command(
+        about = "Generate event sequences that cover every transition, for model-based tests"
+    )]
+    Paths { file: PathBuf },
+}
+
+#[derive(Debug, Subcommand)]
 enum FeatureCommand {
     #[command(about = "List features with their verification status")]
     List,
@@ -103,7 +115,7 @@ enum PluginCommand {
         about = "Run a bundled plugin: reads a VerifyRequest on stdin, writes a VerifyResponse"
     )]
     Exec {
-        #[arg(value_parser = ["architecture", "command", "features"])]
+        #[arg(value_parser = ["architecture", "command", "features", "machines"])]
         name: String,
     },
 }
@@ -255,6 +267,7 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
         Command::Feature(command) => run_feature(&dir, command, format),
+        Command::Machine(command) => run_machine(&dir, &command, format),
         Command::Mcp => {
             maat_mcp::run_stdio(dir, std::env::current_exe().ok())?;
             Ok(EXIT_OK)
@@ -325,6 +338,35 @@ fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> 
     }
 }
 
+fn run_machine(dir: &Path, command: &MachineCommand, format: Format) -> Result<u8> {
+    let file = match command {
+        MachineCommand::Inspect { file } | MachineCommand::Paths { file } => dir.join(file),
+    };
+    let text =
+        std::fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+    let json: serde_json::Value =
+        serde_json::from_str(&text).with_context(|| format!("parsing {}", file.display()))?;
+    match command {
+        MachineCommand::Inspect { .. } => {
+            let report =
+                maat_engine::machine::analyze(&json, &maat_engine::machine::Properties::default());
+            emit(format, &report, render::machine)?;
+            Ok(if report.has_blocking() {
+                EXIT_BLOCK
+            } else if report.is_clean() {
+                EXIT_OK
+            } else {
+                EXIT_REQUIRE_VERIFICATION
+            })
+        }
+        MachineCommand::Paths { .. } => {
+            let paths = maat_engine::machine::test_paths(&json).map_err(|e| anyhow::anyhow!(e))?;
+            emit(format, &paths, |p| render::test_paths(p))?;
+            Ok(EXIT_OK)
+        }
+    }
+}
+
 fn run_feature(dir: &Path, command: FeatureCommand, format: Format) -> Result<u8> {
     let workspace = Workspace::discover(dir)?;
     let policy = workspace.load_policy(today())?;
@@ -355,6 +397,7 @@ fn run_bundled_plugin(name: &str) -> Result<u8> {
     let response = match name {
         "features" => maat_engine::feature::verify(&request),
         "command" => maat_plugin_command::verify(&request),
+        "machines" => maat_engine::machine::verify(&request),
         _ => maat_plugin_architecture::verify(&request),
     };
     std::io::stdout()

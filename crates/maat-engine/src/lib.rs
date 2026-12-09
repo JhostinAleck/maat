@@ -23,6 +23,7 @@ pub use workspace::{Workspace, today};
 
 pub use maat_domain as domain;
 pub use maat_features as feature;
+pub use maat_machines as machine;
 pub use maat_policy as policy;
 pub use maat_protocol as protocol;
 pub use maat_trust as trust;

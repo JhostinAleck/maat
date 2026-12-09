@@ -65,7 +65,7 @@ fn healthy() -> tempfile::TempDir {
     write(
         root,
         "machines/payment.json",
-        "{\"id\":\"payment\",\"initial\":\"idle\",\"states\":{\"idle\":{}}}\n",
+        "{\"id\":\"payment\",\"initial\":\"idle\",\"states\":{\"idle\":{\"type\":\"final\"}}}\n",
     );
     dir
 }
@@ -115,6 +115,16 @@ fn every_kind_of_broken_anchor_fails() {
     );
     assert!(
         all.contains("state machine `machines/payment.json` is not valid JSON"),
+        "{all}"
+    );
+    write(
+        root,
+        "machines/payment.json",
+        "{\"id\":\"payment\",\"initial\":\"idle\",\"states\":{\"idle\":{\"on\":{\"GO\":\"nowhere\"}}}}",
+    );
+    let all = messages(&run(root)).join("\n");
+    assert!(
+        all.contains("state machine `machines/payment.json` is invalid"),
         "{all}"
     );
     assert!(

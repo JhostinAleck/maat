@@ -259,6 +259,7 @@ fn tool_results_match_their_declared_output_schemas() {
             "maat_features_for_paths",
             json!({ "paths": ["src/domain/order.ts"] }),
         ),
+        ("maat_machine", json!({ "machine": "machines/order.json" })),
     ] {
         let result = call(&mut server, 1, name, arguments);
         assert_eq!(result["isError"], false, "{name}: {result:#}");

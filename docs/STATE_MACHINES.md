@@ -1,0 +1,77 @@
+# State machines
+
+> Spanish version: [es/STATE_MACHINES.md](es/STATE_MACHINES.md)
+
+**Status: implemented in `maat-machines`.** Schemas: `maat schema machine-report` and `maat schema test-paths`. See [ADR-0015](adr/0015-state-machine-analysis.md).
+
+MAAT reads state machines in the **XState v5 JSON configuration format**, the same objects you pass to `createMachine` or design in Stately, and turns them into a graph that can be checked and used to generate tests. It does not run XState.
+
+## What MAAT understands
+
+| Construct | Treatment |
+|---|---|
+| Nested (compound) states, `initial` | Flattened to atomic states; entering a compound state follows `initial` |
+| `on`, `always`, `after`, `invoke.onDone`, `invoke.onError`, `onDone` | Transitions, named after their event (`always`, `after:<delay>`, `invoke.done:<src>`, `invoke.error:<src>`, `done`) |
+| Targets `"x"`, `".child"`, `"#id"`, `"#id.path"` | Resolved with XState's rules: sibling, child, or state id |
+| Transitions on ancestor states | Apply to descendants; an unguarded transition in a child shadows its ancestors for the same event |
+| `guard` | Recorded on the transition and treated as possibly true |
+| `type: "final"` | Terminal; never a dead end |
+| Parallel and history states, transitions with several targets | Not analyzed yet: the result is `unknown`, never `passed` |
+
+## Checks
+
+Always:
+
+- every target, `initial` and property names an existing state;
+- every state is reachable from the initial state;
+- every reachable non-final state has a way out.
+
+Properties declared in policy:
+
+```toml
+[plugins.machines]
+command = ["maat", "plugin", "exec", "machines"]
+
+[rules."machines.order"]
+plugin = "machines"
+requirement = "mandatory"
+
+[rules."machines.order".config]
+machine = "machines/order.json"
+forbidden = ["refunded_without_payment"]
+must_reach = ["delivered", "cancelled"]
+must_pass_through = [{ to = "shipped", via = "paid" }]
+```
+
+| Property | Fails when |
+|---|---|
+| `forbidden` | A listed state (or any state inside it) is reachable |
+| `must_reach` | A listed state cannot be reached |
+| `must_pass_through` | `to` is reachable without entering `via` |
+
+A state name matches itself and every state nested inside it (`payment` covers `payment.failed`).
+
+Every failure comes with a **counterexample**: the shortest event sequence from the initial state, including the guards it relies on, for example `CHECKOUT → payment.pending, invoke.done:charge → paid, SHIP [inStock] → shipped`.
+
+## What a pass means
+
+The analysis is exhaustive over the graph, but the graph is an **over-approximation**: guards may be true or false, and context, actions and timing are not modeled. These assumptions are recorded in the evidence's `scope.assumptions`. Consequences:
+
+- `forbidden` and `must_pass_through` passes are sound: if no path exists in the over-approximation, none exists in the real machine.
+- A counterexample may rely on a guard that is never true in practice; it lists those guards so a person can judge.
+- `must_reach` passes only show that a path exists if the guards along it allow it.
+
+The assurance level is `static_analysis`, not `proven`.
+
+## Model-based tests
+
+`maat machine paths <file>` (and the MCP tool `maat_machine`) returns, for every transition, the shortest event sequence from the initial state that ends with it. Replaying each sequence against the real implementation, for example with Playwright for UI flows, gives transition coverage. A property test checks that every generated sequence replays on the graph.
+
+```bash
+maat machine inspect machines/order.json
+maat machine paths machines/order.json --format json
+```
+
+## In the feature map
+
+A feature's `anchors.machines` must now be a structurally valid state machine, not only valid JSON.

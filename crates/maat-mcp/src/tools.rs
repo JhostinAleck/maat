@@ -66,6 +66,18 @@ const fn default_fresh() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct MachineOverview {
+    pub report: maat_engine::machine::Report,
+    pub test_paths: Vec<maat_engine::machine::TestPath>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MachineArgs {
+    machine: String,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PathsArgs {
@@ -210,6 +222,19 @@ pub fn definitions() -> Vec<Value> {
             false,
         ),
         tool(
+            "maat_machine",
+            "Analyze a state machine",
+            "Analyze an XState v5 JSON state machine in the repository: states, transitions (with guards), structural findings, and event sequences that cover every transition. Use the sequences to write model-based tests.",
+            json!({
+                "type": "object",
+                "properties": { "machine": { "type": "string", "description": "Repository-relative path, e.g. machines/order.json." } },
+                "required": ["machine"],
+                "additionalProperties": false,
+            }),
+            output_schema::<MachineOverview>(),
+            true,
+        ),
+        tool(
             "maat_rules",
             "List rules",
             "List the effective rules that govern this repository: requirement level, whether they are locked, which plugin runs them, where they are defined, which gates and hooks require them, and excluded paths.",
@@ -249,6 +274,7 @@ impl Tools {
             "maat_gate" => self.gate(args),
             "maat_features" => self.features(args),
             "maat_features_for_paths" => self.features_for_paths(args),
+            "maat_machine" => self.machine(args),
             _ => return Err(UnknownTool(name.to_owned())),
         };
         Ok(outcome.unwrap_or_else(|failure| failure))
@@ -372,5 +398,30 @@ impl Tools {
         Ok(Outcome::ok(&TouchedFeatures {
             features: touched_by(&map, &args.paths),
         }))
+    }
+
+    fn machine(&self, args: &Value) -> Result<Outcome, Outcome> {
+        let args: MachineArgs = parse(args)?;
+        let workspace = self.workspace()?;
+        let safe = std::path::Path::new(&args.machine).components().all(|c| {
+            matches!(
+                c,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        });
+        if !safe {
+            return Err(Outcome::fail(format!(
+                "`machine` {:?} must be a path inside the repository",
+                args.machine
+            )));
+        }
+        let text = std::fs::read_to_string(workspace.root.join(&args.machine))
+            .map_err(|e| Outcome::fail(format!("cannot read {}: {e}", args.machine)))?;
+        let json: Value = serde_json::from_str(&text)
+            .map_err(|e| Outcome::fail(format!("{} is not valid JSON: {e}", args.machine)))?;
+        let report =
+            maat_engine::machine::analyze(&json, &maat_engine::machine::Properties::default());
+        let test_paths = maat_engine::machine::test_paths(&json).unwrap_or_default();
+        Ok(Outcome::ok(&MachineOverview { report, test_paths }))
     }
 }

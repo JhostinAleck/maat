@@ -1,0 +1,14 @@
+version = 1
+id = "model.state-machines"
+title = "Verify business flows modeled as state machines"
+description = "Analyzes XState v5 JSON machines: reachability, dead ends, forbidden states and required waypoints with counterexamples, plus test paths for model-based testing."
+owner = "maat-core"
+risk = "high"
+actors = ["agent", "ci", "developer"]
+depends_on = ["gate.evaluate"]
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-machines/src/graph.rs", "crates/maat-machines/src/analysis.rs"]
+tests = ["crates/maat-machines/tests/machines.rs"]
+contains = [{ path = "crates/maat-machines/src/graph.rs", text = "pub fn resolve" }]

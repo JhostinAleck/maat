@@ -212,14 +212,28 @@ pub fn check_feature(
     }
     for machine in &feature.anchors.machines {
         match repo.read(machine) {
-            Some(text) if serde_json::from_str::<serde_json::Value>(&text).is_ok() => {}
-            Some(_) => out.push(problem(
-                path,
-                format!(
-                    "`{}` state machine `{machine}` is not valid JSON",
-                    feature.id
-                ),
-            )),
+            Some(text) => match serde_json::from_str::<serde_json::Value>(&text) {
+                Ok(json) => {
+                    let report =
+                        maat_machines::analyze(&json, &maat_machines::Properties::default());
+                    if let Some(f) = report.findings.iter().find(|f| f.blocks()) {
+                        out.push(problem(
+                            path,
+                            format!(
+                                "`{}` state machine `{machine}` is invalid: {}: {}",
+                                feature.id, f.state, f.message
+                            ),
+                        ));
+                    }
+                }
+                Err(_) => out.push(problem(
+                    path,
+                    format!(
+                        "`{}` state machine `{machine}` is not valid JSON",
+                        feature.id
+                    ),
+                )),
+            },
             None => out.push(problem(
                 path,
                 format!("`{}` state machine `{machine}` does not exist", feature.id),

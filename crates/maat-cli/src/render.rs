@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 
 use maat_engine::domain::{Diagnostic, Outcome, Requirement, Severity};
 use maat_engine::feature::FeatureStatus;
+use maat_engine::machine::{Report as MachineReport, TestPath, describe};
 use maat_engine::policy::{ResolvedPolicy, Weakening};
 use maat_engine::trust::{RequirementStatus, Verdict};
 use maat_engine::{CheckReport, Explanation, FeatureMapReport, FeatureReport, GateReport};
@@ -323,4 +324,45 @@ pub fn feature(f: &FeatureReport) -> String {
         diagnostic(&mut out, d);
     }
     out
+}
+
+pub fn machine(report: &MachineReport) -> String {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "machine {} (initial: {})",
+        report.machine,
+        report.initial.as_deref().unwrap_or("-")
+    );
+    let _ = writeln!(
+        out,
+        "  {} states, {} transitions",
+        report.states.len(),
+        report.edges.len()
+    );
+    for e in &report.edges {
+        let guard = e
+            .guard
+            .as_ref()
+            .map_or_else(String::new, |g| format!(" [{g}]"));
+        let _ = writeln!(out, "  {} --{}{guard}--> {}", e.from, e.event, e.to);
+    }
+    for f in &report.findings {
+        let _ = writeln!(out, "  {:?} {}: {}", f.kind, f.state, f.message);
+    }
+    out
+}
+
+pub fn test_paths(paths: &[TestPath]) -> String {
+    paths.iter().fold(String::new(), |mut out, p| {
+        let _ = writeln!(
+            out,
+            "{} --{}--> {}: {}",
+            p.covers.from,
+            p.covers.event,
+            p.covers.to,
+            describe(&p.steps)
+        );
+        out
+    })
 }

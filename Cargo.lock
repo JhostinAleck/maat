@@ -837,6 +837,7 @@ version = "0.1.0"
 dependencies = [
  "maat-domain",
  "maat-features",
+ "maat-machines",
  "maat-policy",
  "maat-protocol",
  "maat-trust",
@@ -855,6 +856,7 @@ dependencies = [
  "globset",
  "ignore",
  "maat-domain",
+ "maat-machines",
  "maat-protocol",
  "schemars",
  "serde",
@@ -862,6 +864,19 @@ dependencies = [
  "tempfile",
  "thiserror",
  "toml",
+]
+
+[[package]]
+name = "maat-machines"
+version = "0.1.0"
+dependencies = [
+ "maat-domain",
+ "maat-protocol",
+ "proptest",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

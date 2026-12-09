@@ -1,0 +1,19 @@
+{
+  "id": "order",
+  "initial": "cart",
+  "states": {
+    "cart": { "on": { "CHECKOUT": "payment" } },
+    "payment": {
+      "initial": "pending",
+      "on": { "CANCEL": "#order.cancelled" },
+      "states": {
+        "pending": { "invoke": { "src": "charge", "onDone": "#order.paid", "onError": "failed" } },
+        "failed": { "on": { "RETRY": "pending" } }
+      }
+    },
+    "paid": { "on": { "SHIP": { "target": "shipped", "guard": "inStock" } } },
+    "shipped": { "on": { "DELIVER": "delivered" } },
+    "delivered": { "type": "final" },
+    "cancelled": { "type": "final" }
+  }
+}

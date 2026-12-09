@@ -29,6 +29,7 @@ maat gate evaluate merge    # BLOCK
 | `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide si el código actual puede continuar |
 | `maat policy resolve` / `maat policy diff --base REV` | Muestra las reglas efectivas y su origen / lista los debilitamientos de políticas |
 | `maat feature list` / `maat feature inspect <id>` | Recorre el mapa de features y el estado de verificación de cada una |
+| `maat machine inspect <file>` / `maat machine paths <file>` | Analiza una máquina de estado JSON de XState v5 / genera secuencias de eventos que cubren cada transición |
 | `maat mcp` | Servidor Model Context Protocol por stdio para agentes (`claude mcp add maat -- maat mcp`) |
 | `maat ui [--port 7357]` | UI web de solo lectura en 127.0.0.1: mapa de features, cada feature con el motivo de sus fallos y el estado del gate |
 | `maat schema <name>` | Imprime el JSON Schema de un documento de MAAT |
@@ -56,6 +57,7 @@ cd ui && pnpm dev     # ejecuta la UI
 - [Protocolo de plugins](docs/es/PLUGIN_PROTOCOL.md)
 - [Mapa de features](docs/es/FEATURE_MAP.md)
 - [Servidor MCP](docs/es/MCP.md)
+- [Máquinas de estado](docs/es/STATE_MACHINES.md)
 - [Hoja de ruta](docs/es/ROADMAP.md)
 - [Registros de decisiones de arquitectura](docs/es/adr/)
 

@@ -24,6 +24,7 @@ maat-trust                evaluación de gates; pura y fail-closed
 maat-policy               documentos de políticas TOML, resolución por capas, detección de debilitamiento; pura
 maat-protocol             mensajes del protocolo de plugins (VerifyRequest, VerifyResponse)
 maat-plugin-command       ejecuta un comando declarado, como una suite de pruebas, como evidencia tested
+maat-machines             máquinas de estado JSON de XState v5: grafo, verificaciones, contraejemplos y caminos de prueba
 maat-features             mapa de features: documentos, anclas verificables, estado y el plugin features
 maat-plugin-architecture  límites de importación entre capas para JS/TS, usando oxc
 maat-mcp                  servidor Model Context Protocol por stdio para agentes

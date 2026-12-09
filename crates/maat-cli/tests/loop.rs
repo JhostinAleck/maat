@@ -492,3 +492,47 @@ fn ui_server_is_local_read_only_and_serves_the_api() {
         400
     );
 }
+
+#[test]
+fn a_shortcut_that_skips_payment_is_caught_with_a_counterexample() {
+    let repo = Repo::new();
+    let (code, report) = repo.json(&["check", "--rule", "machines.order"]);
+    assert_eq!(code, 0, "{report}");
+
+    let machine = std::fs::read_to_string(repo.root().join("machines/order.json")).unwrap();
+    repo.write(
+        "machines/order.json",
+        &machine.replace(
+            "\"CHECKOUT\": \"payment\"",
+            "\"CHECKOUT\": \"payment\", \"EXPRESS\": \"shipped\"",
+        ),
+    );
+    let (code, report) = repo.json(&["check", "--rule", "machines.order"]);
+    assert_eq!(code, 10);
+    let evidence = &report["results"][0]["evidence"];
+    assert_eq!(evidence["assurance"], "static_analysis");
+    assert!(
+        evidence["scope"]["assumptions"][0]
+            .as_str()
+            .unwrap()
+            .contains("guards")
+    );
+    let message = evidence["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("without passing through `paid`") && message.contains("EXPRESS"),
+        "{message}"
+    );
+
+    let (code, out, _) = repo.maat(&["machine", "inspect", "machines/order.json"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("cart --EXPRESS--> shipped"), "{out}");
+    let (code, paths) = repo.json(&["machine", "paths", "machines/order.json"]);
+    assert_eq!(code, 0);
+    assert!(
+        paths
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["covers"]["event"] == "EXPRESS")
+    );
+}

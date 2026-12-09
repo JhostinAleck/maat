@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Array_of_TestPath",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/TestPath"
+  },
+  "$defs": {
+    "Edge": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "guard": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "event",
+        "to"
+      ]
+    },
+    "TestPath": {
+      "type": "object",
+      "properties": {
+        "covers": {
+          "$ref": "#/$defs/Edge"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        }
+      },
+      "required": [
+        "covers",
+        "steps"
+      ]
+    }
+  }
+}

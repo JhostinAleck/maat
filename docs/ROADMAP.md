@@ -39,7 +39,12 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 - `maat ui`: local server with the embedded UI (feature map, detail and gate status).
 - MCP server for agents.
 
-## 3. State machines
+## 3. State machines (in progress)
+
+- Done: XState v5 JSON analysis with structural checks, `forbidden`, `must_reach` and `must_pass_through` properties with counterexamples, test paths covering every transition, the `machines` plugin, `maat machine`, the `maat_machine` MCP tool, and machine validation in feature anchors. See [STATE_MACHINES.md](STATE_MACHINES.md).
+- Next: diagram view with transition coverage in the UI, a Playwright plugin that replays test paths, and parallel states.
+
+Original scope:
 
 - XState v5 JSON format.
 - Static validation: unreachable states, reachable forbidden states, dead ends.
