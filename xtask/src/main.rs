@@ -38,11 +38,30 @@ fn pnpm(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+fn target_dir() -> Result<PathBuf> {
+    let output = Command::new(env!("CARGO"))
+        .args(["metadata", "--format-version", "1", "--no-deps", "--locked"])
+        .current_dir(root())
+        .output()?;
+    if !output.status.success() {
+        bail!(
+            "cargo metadata failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    metadata["target_directory"]
+        .as_str()
+        .map(PathBuf::from)
+        .ok_or_else(|| anyhow::anyhow!("cargo metadata has no target_directory"))
+}
+
 fn self_gate(extra: &[&str]) -> Result<()> {
     cargo(&["build", "--quiet", "--locked", "-p", "maat-cli"])?;
     let exe = format!("maat{}", std::env::consts::EXE_SUFFIX);
-    let built = root().join("target").join("debug").join(&exe);
-    let copy_dir = root().join("target").join("xtask");
+    let target = target_dir()?;
+    let built = target.join("debug").join(&exe);
+    let copy_dir = target.join("xtask");
     std::fs::create_dir_all(&copy_dir)?;
     let copy = copy_dir.join(&exe);
     std::fs::copy(&built, &copy)?;
