@@ -64,7 +64,7 @@ Documents that cross boundaries are versioned contracts: evidence, gate, decisio
 
 ## Regression guards
 
-`cargo xtask ci` is the single entry point, identical locally and in CI (Linux, macOS and Windows):
+`cargo xtask ci` is the single entry point, identical locally and in CI. CI runs on Linux and Windows; macOS, the development platform, runs it locally because hosted macOS runners are scarce and costly for private repositories:
 
 1. `cargo fmt --check`
 2. `cargo clippy -D warnings` with strict lints: no `unwrap`, `panic` or `unsafe`, and no wildcard arms when matching enums. Outside Windows it also runs for the Windows target, to catch code that only compiles there.

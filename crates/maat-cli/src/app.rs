@@ -46,6 +46,7 @@ struct Cli {
 enum Format {
     Human,
     Json,
+    Sarif,
 }
 
 #[derive(Debug, Subcommand)]
@@ -60,6 +61,10 @@ enum Command {
         #[arg(long = "rule")]
         rules: Vec<String>,
     },
+    #[command(
+        about = "Explain a rule: where it comes from, where it applies and its latest result"
+    )]
+    Explain { rule: String },
     #[command(subcommand, about = "Run or install hooks")]
     Hook(HookCommand),
     #[command(subcommand, about = "Evaluate trust gates")]
@@ -149,6 +154,9 @@ fn emit<T: Serialize>(format: Format, value: &T, human: impl FnOnce(&T) -> Strin
     let text = match format {
         Format::Json => serde_json::to_string_pretty(value)? + "\n",
         Format::Human => human(value),
+        Format::Sarif => {
+            anyhow::bail!("--format sarif is only supported by `check` and `hook run`")
+        }
     };
     std::io::stdout().lock().write_all(text.as_bytes())?;
     Ok(())
@@ -219,6 +227,15 @@ fn run(cli: Cli) -> Result<u8> {
             )
         }
         Command::Policy(command) => run_policy(&dir, command, format),
+        Command::Explain { rule } => {
+            let workspace = Workspace::discover(&dir)?;
+            let policy = workspace.load_policy(today())?;
+            let subject = current_subject(&workspace.root)?;
+            let explanation =
+                maat_engine::explain(&workspace, &policy, &subject, &RuleId::new(rule)?)?;
+            emit(format, &explanation, render::explanation)?;
+            Ok(EXIT_OK)
+        }
         Command::Plugin(PluginCommand::Exec { name: _ }) => run_bundled_plugin(),
         Command::Schema { name } => {
             let schema =
@@ -299,7 +316,14 @@ fn run_check(dir: &Path, selection: &Selection, format: Format) -> Result<u8> {
     let subject = current_subject(&workspace.root)?;
     let exe = std::env::current_exe().ok();
     let report = maat_engine::check(&workspace, &policy, &subject, selection, exe.as_deref())?;
-    emit(format, &report, render::check)?;
+    if matches!(format, Format::Sarif) {
+        let sarif = maat_engine::to_sarif(&report, env!("CARGO_PKG_VERSION"));
+        std::io::stdout()
+            .lock()
+            .write_all((serde_json::to_string_pretty(&sarif)? + "\n").as_bytes())?;
+    } else {
+        emit(format, &report, render::check)?;
+    }
     Ok(exit_for_check(&report))
 }
 

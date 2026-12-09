@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Explanation",
+  "type": "object",
+  "properties": {
+    "gates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GateId"
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HookEvent"
+      }
+    },
+    "latest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Evidence"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plugin": {
+      "$ref": "#/$defs/ResolvedPlugin"
+    },
+    "rule": {
+      "$ref": "#/$defs/ResolvedRule"
+    },
+    "subject": {
+      "$ref": "#/$defs/Subject"
+    }
+  },
+  "required": [
+    "rule",
+    "plugin",
+    "gates",
+    "hooks",
+    "subject"
+  ],
+  "$defs": {
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "path",
+        "digest"
+      ]
+    },
+    "Assurance": {
+      "type": "string",
+      "enum": [
+        "proven",
+        "bounded_checked",
+        "static_analysis",
+        "tested",
+        "runtime_observed",
+        "agent_assessed",
+        "human_attested"
+      ]
+    },
+    "Date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "Diagnostic": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "help": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "message"
+      ]
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+:[0-9a-f]+$"
+    },
+    "Evidence": {
+      "type": "object",
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          }
+        },
+        "assurance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Assurance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        },
+        "duration_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/Digest"
+        },
+        "inputs": {
+          "$ref": "#/$defs/Digest"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "policy": {
+          "$ref": "#/$defs/PolicyRef"
+        },
+        "recorded_at_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "reproduce": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reproduction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "schema_version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope",
+          "default": {}
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "verifier": {
+          "$ref": "#/$defs/VerifierRef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "id",
+        "rule",
+        "policy",
+        "verifier",
+        "subject",
+        "inputs",
+        "outcome",
+        "duration_ms",
+        "recorded_at_ms"
+      ]
+    },
+    "FeatureId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "GateId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "HookEvent": {
+      "type": "string",
+      "enum": [
+        "commit.before",
+        "merge.before"
+      ]
+    },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ]
+    },
+    "Origin": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/PolicyId"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "policy",
+        "source"
+      ]
+    },
+    "Outcome": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed",
+        "skipped",
+        "unknown",
+        "error",
+        "not_applicable"
+      ]
+    },
+    "PluginId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "PluginSpec": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "timeout_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ]
+    },
+    "PolicyId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "PolicyRef": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "id": {
+          "$ref": "#/$defs/PolicyId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "digest"
+      ]
+    },
+    "Position": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "column"
+      ]
+    },
+    "Reproduction": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ]
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "ResolvedException": {
+      "type": "object",
+      "properties": {
+        "expires": {
+          "$ref": "#/$defs/Date"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "paths",
+        "reason",
+        "expires",
+        "origin"
+      ]
+    },
+    "ResolvedPlugin": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "spec": {
+          "$ref": "#/$defs/PluginSpec"
+        }
+      },
+      "required": [
+        "spec",
+        "origin"
+      ]
+    },
+    "ResolvedRule": {
+      "type": "object",
+      "properties": {
+        "config": true,
+        "defined_by": {
+          "$ref": "#/$defs/Origin"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResolvedException"
+          }
+        },
+        "expired_exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResolvedException"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "last_changed_by": {
+          "$ref": "#/$defs/Origin"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "plugin": {
+          "$ref": "#/$defs/PluginId"
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        }
+      },
+      "required": [
+        "id",
+        "plugin",
+        "requirement",
+        "locked",
+        "config",
+        "defined_by",
+        "last_changed_by",
+        "exceptions",
+        "expired_exceptions",
+        "digest"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bounds": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FeatureId"
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "note",
+        "warning",
+        "error"
+      ]
+    },
+    "Subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "git_commit"
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sha"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "kind": {
+              "type": "string",
+              "const": "working_tree"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "digest"
+          ]
+        }
+      ]
+    },
+    "VerifierRef": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plugin": {
+          "$ref": "#/$defs/PluginId"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "plugin",
+        "version"
+      ]
+    }
+  }
+}

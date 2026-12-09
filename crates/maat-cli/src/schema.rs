@@ -2,10 +2,10 @@ use maat_engine::domain::Evidence;
 use maat_engine::policy::PolicyDocument;
 use maat_engine::protocol::{VerifyRequest, VerifyResponse};
 use maat_engine::trust::{Decision, GateSpec};
-use maat_engine::{CheckReport, GateReport};
+use maat_engine::{CheckReport, Explanation, GateReport};
 use schemars::{Schema, schema_for};
 
-pub const NAMES: [&str; 8] = [
+pub const NAMES: [&str; 9] = [
     "evidence",
     "gate",
     "decision",
@@ -14,6 +14,7 @@ pub const NAMES: [&str; 8] = [
     "verify-response",
     "check-report",
     "gate-report",
+    "explanation",
 ];
 
 pub fn by_name(name: &str) -> Option<Schema> {
@@ -26,6 +27,7 @@ pub fn by_name(name: &str) -> Option<Schema> {
         "verify-response" => Some(schema_for!(VerifyResponse)),
         "check-report" => Some(schema_for!(CheckReport)),
         "gate-report" => Some(schema_for!(GateReport)),
+        "explanation" => Some(schema_for!(Explanation)),
         _ => None,
     }
 }

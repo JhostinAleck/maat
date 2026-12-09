@@ -23,7 +23,8 @@ maat gate evaluate merge    # BLOCK
 | Command | Purpose |
 |---|---|
 | `maat init` | Create `.maat/maat.toml` and ignore the evidence store |
-| `maat check [--rule R]` | Run verifications, store evidence, report results |
+| `maat check [--rule R] [--format sarif]` | Run verifications, store evidence, report results (SARIF 2.1.0 for code scanning tools) |
+| `maat explain <rule>` | Where a rule comes from, which gates and hooks use it, its exceptions and latest result |
 | `maat hook run <event>` / `maat hook install` | Run the rules of a hook / install the git pre-commit hook |
 | `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide whether the current code may proceed |
 | `maat policy resolve` / `maat policy diff --base REV` | Show effective rules and their origin / list policy weakening |

@@ -1,17 +1,21 @@
 pub mod check;
 pub mod error;
+pub mod explain;
 pub mod gate;
 mod hash;
 pub mod host;
 pub mod init;
+pub mod sarif;
 pub mod store;
 pub mod subject;
 pub mod workspace;
 
 pub use check::{CheckReport, RuleResult, Selection, check, evidence_id};
 pub use error::EngineError;
+pub use explain::{Explanation, explain};
 pub use gate::{EvidenceSource, GateReport, GateRequest, evaluate_gate};
 pub use init::{init, install_hook};
+pub use sarif::to_sarif;
 pub use subject::current_subject;
 pub use workspace::{Workspace, today};
 

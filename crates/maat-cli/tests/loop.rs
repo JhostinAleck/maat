@@ -286,3 +286,73 @@ fn init_creates_a_working_configuration() {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+#[test]
+fn sarif_output_conforms_to_the_official_schema() {
+    let repo = Repo::new();
+    let (code, out, err) = repo.maat(&["check", "--format", "sarif"]);
+    assert_eq!(code, 10, "{err}");
+    let sarif: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let schema_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sarif-schema-2.1.0.json");
+    let schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(schema_path).unwrap()).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&sarif)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:#?}");
+    let mut broken = sarif.clone();
+    broken.as_object_mut().unwrap().remove("version");
+    assert!(
+        !validator.is_valid(&broken),
+        "the validator must reject SARIF without a version"
+    );
+
+    let result = &sarif["runs"][0]["results"][0];
+    assert_eq!(result["ruleId"], "architecture.layers");
+    assert_eq!(result["level"], "error");
+    let location = &result["locations"][0]["physicalLocation"];
+    assert_eq!(location["artifactLocation"]["uri"], "src/domain/order.ts");
+    assert_eq!(location["region"]["startLine"], 1);
+    assert_eq!(
+        sarif["runs"][0]["invocations"][0]["executionSuccessful"],
+        true
+    );
+
+    let (code, _, err) = repo.maat(&["policy", "resolve", "--format", "sarif"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("only supported by `check`"), "{err}");
+}
+
+#[test]
+fn explain_tells_an_agent_why_a_rule_applies() {
+    let repo = Repo::new();
+    let (code, before) = repo.json(&["explain", "architecture.layers"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        before["rule"]["defined_by"]["source"],
+        ".maat/policies/organization.toml"
+    );
+    assert_eq!(before["rule"]["locked"], true);
+    assert_eq!(before["gates"], serde_json::json!(["merge"]));
+    assert_eq!(
+        before["hooks"],
+        serde_json::json!(["commit.before", "merge.before"])
+    );
+    assert!(before.get("latest").is_none());
+
+    repo.maat(&["check"]);
+    let (_, after) = repo.json(&["explain", "architecture.layers"]);
+    assert_eq!(after["latest"]["outcome"], "failed");
+
+    let (code, out, _) = repo.maat(&["explain", "architecture.layers"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("required by gates: merge"), "{out}");
+    assert!(out.contains("latest result for this code: FAIL"), "{out}");
+
+    let (code, _, err) = repo.maat(&["explain", "no.such-rule"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("unknown rule"), "{err}");
+}

@@ -11,7 +11,7 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 - Pure, fail-closed gate verified with properties.
 - Generated JSON Schemas and derived TypeScript types, with drift checks.
 - Minimal UI showing a decision, in English and Spanish.
-- CI on Linux, macOS and Windows.
+- CI on Linux and Windows; macOS covered locally.
 
 ## 1. Vertical MVP (done)
 
@@ -27,7 +27,8 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 10. Example repository with a deliberate violation, and end-to-end tests of the whole loop: block → fix → allow, plus attempts to lower a locked rule, weaken a policy, break a plugin and forge evidence.
 11. MAAT verifies its own UI layers in its CI with `--fresh`.
 
-Still open from the MVP scope: SARIF export, and a dedicated `maat explain` command.
+12. `maat check --format sarif` emits SARIF 2.1.0, validated in tests against the official OASIS schema.
+13. `maat explain <rule>` tells an agent where a rule comes from, where it applies and its latest result.
 
 ## 2. Feature map and UI
 

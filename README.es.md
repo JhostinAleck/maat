@@ -23,7 +23,8 @@ maat gate evaluate merge    # BLOCK
 | Comando | Propósito |
 |---|---|
 | `maat init` | Crea `.maat/maat.toml` e ignora el almacén de evidencia |
-| `maat check [--rule R]` | Ejecuta verificaciones, almacena evidencia y reporta resultados |
+| `maat check [--rule R] [--format sarif]` | Ejecuta verificaciones, almacena evidencia y reporta resultados (SARIF 2.1.0 para herramientas de code scanning) |
+| `maat explain <rule>` | De dónde viene una regla, qué gates y hooks la usan, sus excepciones y su último resultado |
 | `maat hook run <event>` / `maat hook install` | Ejecuta las reglas de un hook / instala el hook pre-commit de git |
 | `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide si el código actual puede continuar |
 | `maat policy resolve` / `maat policy diff --base REV` | Muestra las reglas efectivas y su origen / lista los debilitamientos de políticas |

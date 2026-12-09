@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use maat_engine::domain::{Diagnostic, Outcome, Requirement, Severity};
 use maat_engine::policy::{ResolvedPolicy, Weakening};
 use maat_engine::trust::{RequirementStatus, Verdict};
-use maat_engine::{CheckReport, GateReport};
+use maat_engine::{CheckReport, Explanation, GateReport};
 
 const fn outcome_label(outcome: Outcome) -> &'static str {
     match outcome {
@@ -175,4 +175,76 @@ pub fn weakenings(found: &[Weakening]) -> String {
         let _ = writeln!(out, "{w}");
         out
     })
+}
+
+pub fn explanation(e: &Explanation) -> String {
+    let mut out = String::new();
+    let rule = &e.rule;
+    let lock = if rule.locked { ", locked" } else { "" };
+    let _ = writeln!(
+        out,
+        "{} [{}{lock}]",
+        rule.id,
+        requirement_label(rule.requirement)
+    );
+    let _ = writeln!(
+        out,
+        "  plugin: {} ({})",
+        rule.plugin,
+        e.plugin.spec.command.join(" ")
+    );
+    let _ = writeln!(out, "  defined in {}", rule.defined_by.source);
+    if rule.last_changed_by.source != rule.defined_by.source {
+        let _ = writeln!(out, "  last changed in {}", rule.last_changed_by.source);
+    }
+    let gates: Vec<String> = e.gates.iter().map(ToString::to_string).collect();
+    let hooks: Vec<&str> = e.hooks.iter().map(|h| h.as_str()).collect();
+    let _ = writeln!(
+        out,
+        "  required by gates: {}",
+        if gates.is_empty() {
+            "none".into()
+        } else {
+            gates.join(", ")
+        }
+    );
+    let _ = writeln!(
+        out,
+        "  run by hooks: {}",
+        if hooks.is_empty() {
+            "none".into()
+        } else {
+            hooks.join(", ")
+        }
+    );
+    let _ = writeln!(out, "  config: {}", rule.config);
+    for x in &rule.exceptions {
+        let _ = writeln!(
+            out,
+            "  exception {} until {}: {}",
+            x.paths.join(", "),
+            x.expires,
+            x.reason
+        );
+    }
+    match &e.latest {
+        Some(ev) => {
+            let _ = writeln!(
+                out,
+                "  latest result for this code: {}",
+                outcome_label(ev.outcome)
+            );
+            for d in &ev.diagnostics {
+                diagnostic(&mut out, d);
+            }
+        }
+        None => {
+            let _ = writeln!(
+                out,
+                "  no evidence for this code yet; run `maat check --rule {}`",
+                rule.id
+            );
+        }
+    }
+    out
 }

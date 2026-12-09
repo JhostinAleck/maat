@@ -64,7 +64,7 @@ Los documentos que cruzan fronteras son contratos versionados: evidencia, gate, 
 
 ## Guardas contra regresiones
 
-`cargo xtask ci` es el único punto de entrada, idéntico en local y en CI (Linux, macOS y Windows):
+`cargo xtask ci` es el único punto de entrada, idéntico en local y en CI. La CI corre en Linux y Windows; macOS, la plataforma de desarrollo, lo ejecuta en local porque los runners de macOS alojados escasean y son caros en repositorios privados:
 
 1. `cargo fmt --check`
 2. `cargo clippy -D warnings` con lints estrictos: sin `unwrap`, `panic` ni `unsafe`, y sin ramas comodín al hacer match de enums. Fuera de Windows también se ejecuta para el target de Windows, para atrapar código que solo compila allí.

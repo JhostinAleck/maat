@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { compileFromFile } from "json-schema-to-typescript";
 
-const schemas = ["evidence", "gate", "decision", "check-report", "gate-report"];
+const schemas = ["evidence", "gate", "decision", "check-report", "gate-report", "explanation"];
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);
 const stale = [];
