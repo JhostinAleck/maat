@@ -1,0 +1,14 @@
+version = 1
+id = "testing.conformance"
+title = "Check that the running app follows its state machine"
+description = "Playwright tests generated from the model replay every transition against the real app; recorded XState transitions are checked against the model and transition coverage is enforced."
+owner = "maat-core"
+risk = "high"
+actors = ["ci", "developer", "agent"]
+depends_on = ["model.state-machines"]
+rules = ["tests.rust", "tests.playwright-package", "conformance.order-demo"]
+
+[anchors]
+files = ["packages/maat-playwright/src/trace.ts", "packages/maat-playwright/src/replay.ts", "packages/maat-playwright/src/fixture.ts", "crates/maat-plugin-command/src/conformance.rs"]
+tests = ["packages/maat-playwright/src/trace.test.ts", "packages/maat-playwright/e2e/order.spec.ts", "crates/maat-plugin-command/tests/conformance.rs"]
+machines = ["packages/maat-playwright/e2e/order.json", "packages/maat-playwright/e2e/document.json"]

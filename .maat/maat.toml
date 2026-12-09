@@ -24,6 +24,22 @@ requirement = "mandatory"
 locked = true
 config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
 
+[plugins.conformance]
+command = ["maat", "plugin", "exec", "conformance"]
+timeout_ms = 1800000
+
+[rules."tests.playwright-package"]
+plugin = "command"
+requirement = "mandatory"
+locked = true
+config = { run = ["pnpm", "test"], cwd = "packages/maat-playwright", timeout_ms = 600000 }
+
+[rules."conformance.order-demo"]
+plugin = "conformance"
+requirement = "mandatory"
+locked = true
+config = { machine = "packages/maat-playwright/e2e/order.json", run = ["pnpm", "exec", "playwright", "test"], cwd = "packages/maat-playwright", min_coverage = 1.0, timeout_ms = 900000 }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -53,8 +69,8 @@ contracts = ["react", "react-dom"]
 routing = ["react", "react-dom"]
 
 [gates.merge]
-require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui"]
+require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui", "tests.playwright-package", "conformance.order-demo"]
 
 [hooks]
 "commit.before" = ["architecture.ui-layers", "features.anchors"]
-"merge.before" = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui"]
+"merge.before" = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui", "tests.playwright-package", "conformance.order-demo"]

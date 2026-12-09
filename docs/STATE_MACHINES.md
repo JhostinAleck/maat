@@ -76,3 +76,30 @@ maat machine paths machines/order.json --format json
 ## In the feature map and the UI
 
 A feature's `anchors.machines` must be a structurally valid state machine, not only valid JSON. In `maat ui`, each feature shows its machines as a diagram (initial state highlighted, final states with a double border, states with findings in red, transitions exercised by generated test paths in green) followed by a transition table with the number of test paths that cover each transition. The same data is available at `/api/machine?path=<file>`.
+
+## Conformance with the running app
+
+A model only helps if the implementation follows it. The `@maat/playwright` package (in `packages/maat-playwright`) and the `conformance` plugin close the loop:
+
+1. The app passes `maatInspector()` to XState: `createActor(machine, { inspect: maatInspector() })`. Every real transition is recorded with MAAT's configuration names.
+2. `replayPaths()` turns `maat machine paths` into one Playwright test per transition; you only map each event to a user action.
+3. The fixture from `@maat/playwright/fixture` writes the recorded transitions of every test to `MAAT_TRACE_DIR`.
+4. The `conformance` plugin runs the tests with a fresh trace directory, checks every observed transition against the model (XState's internal events such as `xstate.done.actor.*` map to `invoke.done:*`; `always` and `done` transitions are allowed within one step) and measures transition coverage.
+
+```toml
+[plugins.conformance]
+command = ["maat", "plugin", "exec", "conformance"]
+
+[rules."conformance.checkout"]
+plugin = "conformance"
+requirement = "mandatory"
+config = { machine = "machines/checkout.json", run = ["pnpm", "exec", "playwright", "test"], cwd = "web", min_coverage = 1.0 }
+```
+
+| Result | When |
+|---|---|
+| `failed` | The tests fail, the app takes a transition the model does not allow, or coverage is below `min_coverage` |
+| `unknown` | The tests recorded no transitions for the machine (the inspector or fixture is not wired) |
+| `passed` | Every observed transition is in the model and coverage meets the minimum |
+
+The assurance is `tested`. MAAT's own CI runs this chain on a demo app with real XState and Chromium at 100% coverage, and a differential test drives real XState actors with random events and random guards to check that MAAT's model allows every transition XState actually takes.

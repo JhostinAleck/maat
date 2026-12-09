@@ -24,13 +24,14 @@ maat-trust                gate evaluation; pure and fail-closed
 maat-policy               TOML policy documents, layered resolution, weakening detection; pure
 maat-protocol             plugin protocol messages (VerifyRequest, VerifyResponse)
 maat-plugin-architecture  import boundaries between layers for JS/TS, using oxc
-maat-plugin-command       runs a declared command, such as a test suite, as tested evidence
+maat-plugin-command       runs a declared command, such as a test suite, as tested evidence; the conformance plugin
 maat-machines             XState v5 JSON state machines: graph, checks, counterexamples, test paths
 maat-features             feature map: documents, verifiable anchors, status, and the features plugin
 maat-mcp                  Model Context Protocol server over stdio for agents
 maat-engine               workspace loading, git subject, plugin host, evidence store, check and gate
 maat-cli                  the `maat` binary, including the `maat ui` server with the UI embedded at build time
 xtask                     automation for this repository
+packages/maat-playwright  TypeScript: XState inspector, Playwright trace fixture and replayPaths
 ui                        web application (Vite + React + TypeScript)
 ```
 

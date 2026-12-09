@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 maat-domain.workspace = true
 maat-protocol.workspace = true
+maat-machines.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

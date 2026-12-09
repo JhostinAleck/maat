@@ -4,3 +4,5 @@ node_modules/
 .maat/evidence/
 *.profraw
 /.maat/evidence/
+test-results/
+playwright-report/

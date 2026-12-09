@@ -30,6 +30,7 @@ maat gate evaluate merge    # BLOCK
 | `maat policy resolve` / `maat policy diff --base REV` | Show effective rules and their origin / list policy weakening |
 | `maat feature list` / `maat feature inspect <id>` | Navigate the feature map and each feature's verification status |
 | `maat machine inspect <file>` / `maat machine paths <file>` | Analyze an XState v5 JSON state machine / generate event sequences covering every transition |
+| Plugin `conformance` + `@maat/playwright` | Replay every transition with Playwright and check the running app follows its state machine |
 | `maat mcp` | Model Context Protocol server over stdio for agents (`claude mcp add maat -- maat mcp`) |
 | `maat ui [--port 7357]` | Read-only web UI on 127.0.0.1: feature map, each feature with why it fails, and gate status |
 | `maat schema <name>` | Print the JSON Schema of a MAAT document |

@@ -912,6 +912,7 @@ name = "maat-plugin-command"
 version = "0.1.0"
 dependencies = [
  "maat-domain",
+ "maat-machines",
  "maat-protocol",
  "serde",
  "serde_json",

@@ -33,7 +33,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
+          cache-dependency-path: |
+            ui/pnpm-lock.yaml
+            packages/maat-playwright/pnpm-lock.yaml
+      - name: Browsers and system dependencies for Playwright
+        if: runner.os == 'Linux'
+        run: |
+          pnpm --dir packages/maat-playwright install --frozen-lockfile
+          pnpm --dir packages/maat-playwright exec playwright install --with-deps chromium
       - run: cargo xtask ci
       - name: Policy changes against the base branch
         if: github.event_name == 'pull_request'

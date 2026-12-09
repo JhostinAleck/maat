@@ -1,0 +1,44 @@
+{
+  "id": "doc",
+  "initial": "editor",
+  "states": {
+    "editor": {
+      "type": "parallel",
+      "on": { "CANCEL": "cancelled" },
+      "onDone": "published",
+      "states": {
+        "form": {
+          "initial": "editing",
+          "states": {
+            "editing": {
+              "on": {
+                "VALIDATE": [{ "target": "valid", "guard": "isValid" }, { "target": "invalid" }]
+              }
+            },
+            "invalid": { "on": { "EDIT": "editing" } },
+            "valid": {
+              "on": {
+                "SUBMIT": { "target": "submitting", "guard": "uploadDone" },
+                "RESTART_UPLOAD": "#doc.editor.upload.idle",
+                "EDIT": "editing"
+              }
+            },
+            "submitting": { "on": { "OK": "submitted", "FAIL": "valid" } },
+            "submitted": { "type": "final" }
+          }
+        },
+        "upload": {
+          "initial": "idle",
+          "states": {
+            "idle": { "on": { "UPLOAD": "uploading" } },
+            "uploading": { "on": { "OK": "uploaded", "FAIL": "idle" } },
+            "uploaded": { "type": "final" }
+          }
+        }
+      }
+    },
+    "published": { "on": { "ARCHIVE": "archived" } },
+    "archived": { "type": "final" },
+    "cancelled": { "type": "final" }
+  }
+}

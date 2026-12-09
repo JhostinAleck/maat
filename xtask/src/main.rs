@@ -25,15 +25,16 @@ fn cargo(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn pnpm(args: &[&str]) -> Result<()> {
-    println!("$ pnpm {}", args.join(" "));
+fn pnpm_in(dir: &str, args: &[&str], env: &[(&str, &std::path::Path)]) -> Result<()> {
+    println!("$ (cd {dir} && pnpm {})", args.join(" "));
     let program = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
     let status = Command::new(program)
         .args(args)
-        .current_dir(root().join("ui"))
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .current_dir(root().join(dir))
         .status()?;
     if !status.success() {
-        bail!("pnpm {} failed", args.join(" "));
+        bail!("pnpm {} failed in {dir}", args.join(" "));
     }
     Ok(())
 }
@@ -56,11 +57,16 @@ fn target_dir() -> Result<PathBuf> {
         .ok_or_else(|| anyhow::anyhow!("cargo metadata has no target_directory"))
 }
 
-fn self_gate(extra: &[&str]) -> Result<()> {
+fn built_maat() -> Result<PathBuf> {
     cargo(&["build", "--quiet", "--locked", "-p", "maat-cli"])?;
     let exe = format!("maat{}", std::env::consts::EXE_SUFFIX);
+    Ok(target_dir()?.join("debug").join(exe))
+}
+
+fn self_gate(extra: &[&str]) -> Result<()> {
+    let built = built_maat()?;
+    let exe = format!("maat{}", std::env::consts::EXE_SUFFIX);
     let target = target_dir()?;
-    let built = target.join("debug").join(&exe);
     let copy_dir = target.join("xtask");
     std::fs::create_dir_all(&copy_dir)?;
     let copy = copy_dir.join(&exe);
@@ -106,8 +112,13 @@ fn ci() -> Result<()> {
     schemas::run(true)?;
     arch::run()?;
     docs::run()?;
-    pnpm(&["install", "--frozen-lockfile"])?;
-    pnpm(&["run", "check"])?;
+    pnpm_in("ui", &["install", "--frozen-lockfile"], &[])?;
+    pnpm_in("ui", &["run", "check"], &[])?;
+    let maat = built_maat()?;
+    let package = "packages/maat-playwright";
+    pnpm_in(package, &["install", "--frozen-lockfile"], &[])?;
+    pnpm_in(package, &["run", "check"], &[("MAAT_BIN", &maat)])?;
+    pnpm_in(package, &["exec", "playwright", "install", "chromium"], &[])?;
     self_gate(&[])?;
     println!("ci: ok");
     Ok(())

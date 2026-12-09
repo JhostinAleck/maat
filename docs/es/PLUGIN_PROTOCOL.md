@@ -81,4 +81,6 @@ config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
 | `cwd` | Directorio de trabajo relativo a la raíz del repositorio; no puede salir del repositorio. |
 | `timeout_ms` | Por defecto, 10 minutos. Mantén mayor el `timeout_ms` del propio plugin. |
 
+El comando recibe `MAAT_BIN`, la ruta del `maat` en ejecución, para que las pruebas puedan invocarlo. El plugin `conformance` ejecuta un comando de pruebas de la misma forma y compara con una máquina de estado las transiciones que registra; ver [STATE_MACHINES.md](STATE_MACHINES.md).
+
 El código de salida 0 es `passed`; cualquier otro es `failed`, con las últimas 40 líneas de la salida en el diagnóstico. Un comando que no puede arrancar o que agota el tiempo es `error`. El comando corre con el entorno depurado del host, así que las herramientas deben estar disponibles en el `PATH`.

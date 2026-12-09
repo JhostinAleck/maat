@@ -1,3 +1,5 @@
+pub mod conformance;
+
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -22,7 +24,7 @@ struct Config {
     timeout_ms: Option<u64>,
 }
 
-fn diagnostic(severity: Severity, message: String) -> Diagnostic {
+pub fn diagnostic(severity: Severity, message: String) -> Diagnostic {
     Diagnostic {
         severity,
         message,
@@ -103,6 +105,83 @@ fn tail(stdout: &[u8], stderr: &[u8]) -> String {
     lines[lines.len().saturating_sub(TAIL_LINES)..].join("\n")
 }
 
+#[derive(Debug)]
+pub struct Run<'a> {
+    pub command: &'a [String],
+    pub cwd: PathBuf,
+    pub env: Vec<(String, std::ffi::OsString)>,
+    pub timeout: Duration,
+}
+
+#[derive(Debug)]
+pub struct Finished {
+    pub success: bool,
+    pub code: String,
+    pub tail: String,
+}
+
+pub fn execute(run: &Run<'_>) -> Result<Finished, String> {
+    let (program, args) = run
+        .command
+        .split_first()
+        .ok_or("`run` must name a command")?;
+    let shown = run.command.join(" ");
+    let mut child = Command::new(resolve(program))
+        .args(args)
+        .current_dir(&run.cwd)
+        .envs(run.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot start `{shown}`: {e}"))?;
+    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
+        return Err("command output unavailable".into());
+    };
+    let (out, err) = (capture(out), capture(err));
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if started.elapsed() > run.timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "`{shown}` timed out after {} ms",
+                    run.timeout.as_millis()
+                ));
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+            Err(e) => return Err(format!("cannot wait for `{shown}`: {e}")),
+        }
+    };
+    let stdout = out.join().unwrap_or_default();
+    let stderr = err.join().unwrap_or_default();
+    let code = status
+        .code()
+        .map_or_else(|| "a signal".to_owned(), |c| format!("code {c}"));
+    Ok(Finished {
+        success: status.success(),
+        code,
+        tail: tail(&stdout, &stderr),
+    })
+}
+
+pub fn failure(command: &[String], finished: &Finished) -> Diagnostic {
+    let mut d = diagnostic(
+        Severity::Error,
+        format!("`{}` exited with {}", command.join(" "), finished.code),
+    );
+    if !finished.tail.is_empty() {
+        d.help = Some(format!("last output lines:\n{}", finished.tail));
+    }
+    d
+}
+
+pub fn confined(root: &Path, rel: &str) -> Option<PathBuf> {
+    inside(root, rel)
+}
+
 pub fn verify(request: &VerifyRequest) -> VerifyResponse {
     if request.protocol != PROTOCOL_VERSION {
         return error(format!(
@@ -114,66 +193,31 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
         Ok(c) => c,
         Err(e) => return error(format!("invalid configuration for `{}`: {e}", request.rule)),
     };
-    let Some((program, args)) = config.run.split_first() else {
-        return error("`run` must name a command".into());
-    };
     let root = Path::new(&request.root);
     let cwd_rel = config.cwd.as_deref().unwrap_or(".");
     let Some(cwd) = inside(root, cwd_rel) else {
         return error(format!("`cwd` {cwd_rel:?} must stay inside the repository"));
     };
-    let shown = config.run.join(" ");
     let scope = Scope {
         paths: vec![cwd_rel.to_owned()],
         ..Scope::default()
     };
-
-    let mut child = match Command::new(resolve(program))
-        .args(args)
-        .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
-        Ok(child) => child,
-        Err(e) => return error(format!("cannot start `{shown}`: {e}")),
+    let run = Run {
+        command: &config.run,
+        cwd,
+        env: std::env::current_exe().map_or_else(
+            |_| Vec::new(),
+            |exe| vec![("MAAT_BIN".to_owned(), exe.into_os_string())],
+        ),
+        timeout: Duration::from_millis(config.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),
     };
-    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
-        return error("command output unavailable".into());
-    };
-    let (out, err) = (capture(out), capture(err));
-
-    let timeout = Duration::from_millis(config.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS));
-    let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() > timeout => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return error(format!(
-                    "`{shown}` timed out after {} ms",
-                    timeout.as_millis()
-                ));
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(20)),
-            Err(e) => return error(format!("cannot wait for `{shown}`: {e}")),
-        }
-    };
-    let stdout = out.join().unwrap_or_default();
-    let stderr = err.join().unwrap_or_default();
-
-    if status.success() {
-        return respond(Outcome::Passed, scope, Vec::new());
+    match execute(&run) {
+        Ok(finished) if finished.success => respond(Outcome::Passed, scope, Vec::new()),
+        Ok(finished) => respond(
+            Outcome::Failed,
+            scope,
+            vec![failure(&config.run, &finished)],
+        ),
+        Err(message) => error(message),
     }
-    let code = status
-        .code()
-        .map_or_else(|| "a signal".to_owned(), |c| format!("code {c}"));
-    let mut d = diagnostic(Severity::Error, format!("`{shown}` exited with {code}"));
-    let last = tail(&stdout, &stderr);
-    if !last.is_empty() {
-        d.help = Some(format!("last output lines:\n{last}"));
-    }
-    respond(Outcome::Failed, scope, vec![d])
 }
