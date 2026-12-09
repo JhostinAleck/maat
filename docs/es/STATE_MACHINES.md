@@ -16,7 +16,8 @@ MAAT lee máquinas de estado en el **formato de configuración JSON de XState v5
 | Transiciones en estados ancestros | Aplican a los descendientes; una transición sin guard en un hijo oculta a las de sus ancestros para el mismo evento |
 | `guard` | Se registra en la transición y se trata como posiblemente verdadero |
 | `type: "final"` | Terminal; nunca es un callejón sin salida |
-| Estados paralelos y de historia, transiciones con varios targets | Aún no se analizan: el resultado es `unknown`, nunca `passed` |
+| `type: "parallel"`, transiciones con varios targets, `reenter` | Se analizan como configuraciones: el conjunto de estados atómicos activos a la vez, con nombres como `editor.form.valid \| editor.upload.idle`. Un evento puede mover varias regiones; una transición entre regiones reinicia las demás; `onDone` se dispara cuando todas las regiones son finales ([ADR-0016](adr/0016-parallel-states-as-configurations.md)) |
+| Estados de historia | Aún no se analizan: el resultado es `unknown`, nunca `passed` |
 
 ## Verificaciones
 
@@ -49,7 +50,7 @@ must_pass_through = [{ to = "shipped", via = "paid" }]
 | `must_reach` | Un estado listado no se puede alcanzar |
 | `must_pass_through` | `to` es alcanzable sin entrar a `via` |
 
-El nombre de un estado coincide consigo mismo y con todos los estados anidados en él (`payment` cubre `payment.failed`).
+El nombre de un estado coincide consigo mismo y con todos los estados anidados en él (`payment` cubre `payment.failed`). Une nombres con `&` para exigir que varios estados estén activos a la vez; así se escriben los invariantes entre regiones paralelas: `forbidden = ["editor.form.submitting & editor.upload.uploading"]`.
 
 Cada fallo trae un **contraejemplo**: la secuencia de eventos más corta desde el estado inicial, con los guards de los que depende, por ejemplo `CHECKOUT → payment.pending, invoke.done:charge → paid, SHIP [inStock] → shipped`.
 

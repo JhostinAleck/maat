@@ -43,7 +43,8 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 
 - Hecho: análisis de JSON de XState v5 con verificaciones estructurales, propiedades `forbidden`, `must_reach` y `must_pass_through` con contraejemplos, caminos de prueba que cubren cada transición, el plugin `machines`, `maat machine`, la tool MCP `maat_machine` y la validación de máquinas en las anclas de features. Ver [STATE_MACHINES.md](STATE_MACHINES.md).
 - Hecho: vista de diagrama en `maat ui` con las transiciones cubiertas por los caminos de prueba generados.
-- Siguiente: un plugin de Playwright que reproduzca los caminos de prueba contra la app en ejecución y registre qué transiciones ejercen las pruebas reales, y estados paralelos.
+- Hecho: estados paralelos analizados como configuraciones, con invariantes `&` entre regiones.
+- Siguiente: un plugin de Playwright que reproduzca los caminos de prueba contra la app en ejecución y registre qué transiciones ejercen las pruebas reales.
 
 Alcance original:
 

@@ -16,7 +16,8 @@ MAAT reads state machines in the **XState v5 JSON configuration format**, the sa
 | Transitions on ancestor states | Apply to descendants; an unguarded transition in a child shadows its ancestors for the same event |
 | `guard` | Recorded on the transition and treated as possibly true |
 | `type: "final"` | Terminal; never a dead end |
-| Parallel and history states, transitions with several targets | Not analyzed yet: the result is `unknown`, never `passed` |
+| `type: "parallel"`, transitions with several targets, `reenter` | Analyzed as configurations: the set of atomic states active at once, named like `editor.form.valid \| editor.upload.idle`. One event can move several regions; a transition across regions re-enters the others; `onDone` fires when every region is final ([ADR-0016](adr/0016-parallel-states-as-configurations.md)) |
+| History states | Not analyzed yet: the result is `unknown`, never `passed` |
 
 ## Checks
 
@@ -49,7 +50,7 @@ must_pass_through = [{ to = "shipped", via = "paid" }]
 | `must_reach` | A listed state cannot be reached |
 | `must_pass_through` | `to` is reachable without entering `via` |
 
-A state name matches itself and every state nested inside it (`payment` covers `payment.failed`).
+A state name matches itself and every state nested inside it (`payment` covers `payment.failed`). Join names with `&` to require several states to be active at once, which is how invariants across parallel regions are written: `forbidden = ["editor.form.submitting & editor.upload.uploading"]`.
 
 Every failure comes with a **counterexample**: the shortest event sequence from the initial state, including the guards it relies on, for example `CHECKOUT → payment.pending, invoke.done:charge → paid, SHIP [inStock] → shipped`.
 

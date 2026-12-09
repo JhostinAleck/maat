@@ -1,14 +1,14 @@
 import type { Overview } from "../generated/machine-overview";
 import { useMessages } from "../i18n/context";
-import { NODE_HEIGHT, NODE_WIDTH, edgeKey, layout, type PlacedEdge } from "./layout";
+import { NODE_HEIGHT, edgeKey, layout, type PlacedEdge } from "./layout";
 
 function geometry(e: PlacedEdge, stack: number) {
-  const sx = e.from.x + NODE_WIDTH;
+  const sx = e.from.x + e.from.width;
   const sy = e.from.y + NODE_HEIGHT / 2;
   const tx = e.to.x;
   const ty = e.to.y + NODE_HEIGHT / 2;
   if (e.from.id === e.to.id) {
-    const x = e.from.x + NODE_WIDTH / 2;
+    const x = e.from.x + e.from.width / 2;
     const y = e.from.y;
     return {
       d: `M ${String(x - 15)} ${String(y)} C ${String(x - 25)} ${String(y - 30)}, ${String(x + 25)} ${String(y - 30)}, ${String(x + 15)} ${String(y)}`,
@@ -40,7 +40,7 @@ function geometry(e: PlacedEdge, stack: number) {
 function labelStacks(edges: PlacedEdge[]): number[] {
   const seen = new Map<string, number>();
   return edges.map((e) => {
-    const backward = e.to.x <= e.from.x + NODE_WIDTH && e.from.id !== e.to.id;
+    const backward = e.to.x <= e.from.x + e.from.width && e.from.id !== e.to.id;
     const key = `${e.to.id}|${backward ? "b" : e.from.id === e.to.id ? "s" : "f"}`;
     const n = seen.get(key) ?? 0;
     seen.set(key, n + 1);
@@ -99,17 +99,11 @@ export function MachineDiagram({ path, overview }: { path: string; overview: Ove
               data-problem={s.problem}
               data-initial={s.initial}
             >
-              <rect x={s.x} y={s.y} width={NODE_WIDTH} height={NODE_HEIGHT} rx={10} />
+              <rect x={s.x} y={s.y} width={s.width} height={NODE_HEIGHT} rx={10} />
               {s.final ? (
-                <rect
-                  x={s.x + 4}
-                  y={s.y + 4}
-                  width={NODE_WIDTH - 8}
-                  height={NODE_HEIGHT - 8}
-                  rx={7}
-                />
+                <rect x={s.x + 4} y={s.y + 4} width={s.width - 8} height={NODE_HEIGHT - 8} rx={7} />
               ) : null}
-              <text x={s.x + NODE_WIDTH / 2} y={s.y + NODE_HEIGHT / 2 + 5} textAnchor="middle">
+              <text x={s.x + s.width / 2} y={s.y + NODE_HEIGHT / 2 + 5} textAnchor="middle">
                 {s.id}
               </text>
             </g>

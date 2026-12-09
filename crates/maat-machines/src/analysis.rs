@@ -80,11 +80,19 @@ impl Report {
     }
 }
 
-fn within(state: &str, pattern: &str) -> bool {
-    state == pattern
-        || state
-            .strip_prefix(pattern)
+fn leaf_matches(leaf: &str, part: &str) -> bool {
+    leaf == part
+        || leaf
+            .strip_prefix(part)
             .is_some_and(|rest| rest.starts_with('.'))
+}
+
+pub fn matches(configuration: &str, pattern: &str) -> bool {
+    pattern.split('&').map(str::trim).all(|part| {
+        configuration
+            .split(crate::graph::SEPARATOR)
+            .any(|leaf| leaf_matches(leaf, part))
+    })
 }
 
 pub fn describe(path: &[Edge]) -> String {
@@ -108,7 +116,11 @@ fn check_patterns(graph: &Graph, props: &Properties, findings: &mut Vec<Finding>
         .chain(props.must_pass_through.iter().flat_map(|p| [&p.to, &p.via]));
     let mut ok = true;
     for pattern in named {
-        if !graph.states.keys().any(|s| within(s, pattern)) {
+        let known = pattern
+            .split('&')
+            .map(str::trim)
+            .all(|part| graph.leaves.iter().any(|leaf| leaf_matches(leaf, part)));
+        if !known {
             ok = false;
             findings.push(Finding {
                 kind: FindingKind::Invalid,
@@ -149,7 +161,7 @@ fn check_graph(graph: &Graph, props: &Properties, findings: &mut Vec<Finding>) {
     for pattern in &props.forbidden {
         let hit = reach
             .iter()
-            .filter(|(s, _)| within(s, pattern))
+            .filter(|(s, _)| matches(s, pattern))
             .min_by_key(|(_, p)| p.len());
         if let Some((state, path)) = hit {
             findings.push(Finding {
@@ -161,7 +173,7 @@ fn check_graph(graph: &Graph, props: &Properties, findings: &mut Vec<Finding>) {
         }
     }
     for pattern in &props.must_reach {
-        if !reach.keys().any(|s| within(s, pattern)) {
+        if !reach.keys().any(|s| matches(s, pattern)) {
             findings.push(Finding {
                 kind: FindingKind::NotReachable,
                 state: pattern.clone(),
@@ -177,13 +189,13 @@ fn check_graph(graph: &Graph, props: &Properties, findings: &mut Vec<Finding>) {
         let avoid: BTreeSet<String> = graph
             .states
             .keys()
-            .filter(|s| within(s, &rule.via))
+            .filter(|s| matches(s, &rule.via))
             .cloned()
             .collect();
         let bypass = graph.shortest_paths(&avoid);
         let hit = bypass
             .iter()
-            .filter(|(s, _)| within(s, &rule.to))
+            .filter(|(s, _)| matches(s, &rule.to))
             .min_by_key(|(_, p)| p.len());
         if let Some((state, path)) = hit {
             findings.push(Finding {

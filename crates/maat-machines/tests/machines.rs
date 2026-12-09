@@ -185,9 +185,136 @@ fn invalid_definitions_and_properties_are_errors() {
     assert!(kinds(&analyze(&order(), &unknown_property)).contains(&FindingKind::Invalid));
 }
 
+fn document() -> Value {
+    json!({
+        "id": "doc",
+        "initial": "editor",
+        "states": {
+            "editor": {
+                "type": "parallel",
+                "on": { "CANCEL": "cancelled" },
+                "onDone": "published",
+                "states": {
+                    "form": {
+                        "initial": "editing",
+                        "states": {
+                            "editing": { "on": { "VALIDATE": "valid" } },
+                            "valid": {
+                                "on": {
+                                    "SUBMIT": { "target": "submitting", "guard": "uploadDone" },
+                                    "RESTART_UPLOAD": "#doc.editor.upload.idle"
+                                }
+                            },
+                            "submitting": { "on": { "OK": "submitted" } },
+                            "submitted": { "type": "final" }
+                        }
+                    },
+                    "upload": {
+                        "initial": "idle",
+                        "states": {
+                            "idle": { "on": { "UPLOAD": "uploading" } },
+                            "uploading": { "on": { "OK": "uploaded" } },
+                            "uploaded": { "type": "final" }
+                        }
+                    }
+                }
+            },
+            "published": { "type": "final" },
+            "cancelled": { "type": "final" }
+        }
+    })
+}
+
+const START: &str = "editor.form.editing | editor.upload.idle";
+
 #[test]
-fn parallel_states_are_unsupported_never_passed() {
-    let m = json!({ "id": "p", "type": "parallel", "states": { "a": {}, "b": {} } });
+fn parallel_regions_form_configurations_and_move_independently() {
+    let report = analyze(&document(), &Properties::default());
+    assert!(report.is_clean(), "{:#?}", report.findings);
+    assert_eq!(report.initial.as_deref(), Some(START));
+    assert!(has_edge(
+        &report,
+        START,
+        "UPLOAD",
+        "editor.form.editing | editor.upload.uploading"
+    ));
+    assert!(has_edge(
+        &report,
+        START,
+        "VALIDATE",
+        "editor.form.valid | editor.upload.idle"
+    ));
+    assert!(
+        has_edge(&report, START, "CANCEL", "cancelled"),
+        "a parent transition exits every region"
+    );
+}
+
+#[test]
+fn one_event_moves_every_region_that_handles_it() {
+    let report = analyze(&document(), &Properties::default());
+    assert!(has_edge(
+        &report,
+        "editor.form.submitting | editor.upload.uploading",
+        "OK",
+        "editor.form.submitted | editor.upload.uploaded"
+    ));
+    assert!(has_edge(
+        &report,
+        "editor.form.submitted | editor.upload.uploaded",
+        "done",
+        "published"
+    ));
+    assert!(report.finals.contains(&"published".to_owned()));
+}
+
+#[test]
+fn a_cross_region_transition_reenters_the_other_regions() {
+    let report = analyze(&document(), &Properties::default());
+    assert!(has_edge(
+        &report,
+        "editor.form.valid | editor.upload.uploading",
+        "RESTART_UPLOAD",
+        START
+    ));
+}
+
+#[test]
+fn forbidden_combinations_of_parallel_states_yield_counterexamples() {
+    let props = Properties {
+        forbidden: vec!["editor.form.submitting & editor.upload.uploading".into()],
+        ..Properties::default()
+    };
+    let report = analyze(&document(), &props);
+    let hit = report
+        .findings
+        .iter()
+        .find(|f| f.kind == FindingKind::Forbidden)
+        .unwrap();
+    assert_eq!(
+        hit.state,
+        "editor.form.submitting | editor.upload.uploading"
+    );
+    assert!(hit.message.contains("[uploadDone]"), "{}", hit.message);
+    let props = Properties {
+        forbidden: vec!["editor.form.submitted & editor.upload.idle".into()],
+        ..Properties::default()
+    };
+    let hit = analyze(&document(), &props)
+        .findings
+        .into_iter()
+        .find(|f| f.kind == FindingKind::Forbidden);
+    assert!(hit.is_some());
+    let props = Properties {
+        forbidden: vec!["editor.form.editing & editor.upload.ghost".into()],
+        ..Properties::default()
+    };
+    assert!(kinds(&analyze(&document(), &props)).contains(&FindingKind::Invalid));
+}
+
+#[test]
+fn history_states_are_unsupported_never_passed() {
+    let m = json!({ "id": "h", "initial": "a", "states": { "a": { "on": { "BACK": "hist" } }, "hist": { "type": "history" } } });
     let report = analyze(&m, &Properties::default());
     assert!(kinds(&report).contains(&FindingKind::Unsupported));
     assert!(!report.is_clean());
@@ -209,8 +336,9 @@ fn the_plugin_reports_outcomes_and_its_assumptions() {
     std::fs::create_dir_all(dir.path().join("machines")).unwrap();
     std::fs::write(dir.path().join("machines/order.json"), order().to_string()).unwrap();
     std::fs::write(
-        dir.path().join("machines/par.json"),
-        json!({ "type": "parallel", "states": { "a": {} } }).to_string(),
+        dir.path().join("machines/hist.json"),
+        json!({ "id": "h", "initial": "a", "states": { "a": { "on": { "BACK": "hist" } }, "hist": { "type": "history" } } })
+            .to_string(),
     )
     .unwrap();
 
@@ -229,7 +357,7 @@ fn the_plugin_reports_outcomes_and_its_assumptions() {
     assert!(bad.diagnostics[0].message.contains("CHECKOUT"));
 
     assert_eq!(
-        plugin(dir.path(), json!({ "machine": "machines/par.json" })).outcome,
+        plugin(dir.path(), json!({ "machine": "machines/hist.json" })).outcome,
         Outcome::Unknown
     );
     assert_eq!(
@@ -325,5 +453,27 @@ proptest! {
         let reachable = paths.iter().any(|p| p.covers.to == target) || target == "s0";
         let flagged = checked.findings.iter().any(|f| f.kind == FindingKind::Forbidden);
         prop_assert_eq!(reachable, flagged);
+    }
+}
+
+fn region(flat: &Value) -> Value {
+    json!({ "initial": "s0", "states": flat["states"].clone() })
+}
+
+proptest! {
+    #[test]
+    fn parallel_configurations_hold_one_state_per_region(a in flat_machine(), b in flat_machine()) {
+        let m = json!({ "id": "p", "type": "parallel", "states": { "left": region(&a), "right": region(&b) } });
+        let report = analyze(&m, &Properties::default());
+        prop_assert!(report.findings.iter().all(|f| f.kind != FindingKind::Invalid), "{:#?}", report.findings);
+        let reachable: std::collections::BTreeSet<&String> = report.edges.iter().flat_map(|e| [&e.from, &e.to]).collect();
+        for configuration in reachable {
+            let leaves: Vec<&str> = configuration.split(" | ").collect();
+            prop_assert_eq!(leaves.iter().filter(|l| l.starts_with("left.")).count(), 1, "{}", configuration);
+            prop_assert_eq!(leaves.iter().filter(|l| l.starts_with("right.")).count(), 1, "{}", configuration);
+        }
+        for path in &test_paths(&m).unwrap() {
+            prop_assert_eq!(replay(&report, &path.steps), Some(path.covers.to.clone()));
+        }
     }
 }

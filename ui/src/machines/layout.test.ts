@@ -59,3 +59,21 @@ test("coverage counts how many test paths exercise each transition", () => {
 test("the layout is deterministic", () => {
   expect(layout(overview)).toEqual(layout(overview));
 });
+
+test("long configuration names widen their column", () => {
+  const long = "editor.form.editing | editor.upload.idle";
+  const wide = layout({
+    report: {
+      machine: "doc",
+      initial: long,
+      states: [long, "x"],
+      edges: [{ from: long, event: "GO", to: "x" }],
+      findings: [],
+    },
+    test_paths: [],
+  });
+  const start = wide.states.find((s) => s.id === long);
+  const next = wide.states.find((s) => s.id === "x");
+  expect(start?.width ?? 0).toBeGreaterThan(long.length * 7);
+  expect(next?.x ?? 0).toBeGreaterThan((start?.x ?? 0) + (start?.width ?? 0));
+});

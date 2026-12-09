@@ -14,6 +14,7 @@ pub struct RawTransition {
     pub event: String,
     pub targets: Vec<String>,
     pub guard: Option<String>,
+    pub reenter: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -103,13 +104,14 @@ impl Parser {
         };
         let mut out = Vec::new();
         for item in items {
-            let (target, guard) = match item {
-                Value::String(s) => (Some(Value::String(s.clone())), None),
+            let (target, guard, reenter) = match item {
+                Value::String(s) => (Some(Value::String(s.clone())), None, false),
                 Value::Object(o) => (
                     o.get("target").cloned(),
                     o.get("guard").and_then(guard_name),
+                    o.get("reenter").and_then(Value::as_bool).unwrap_or(false),
                 ),
-                Value::Null => (None, None),
+                Value::Null => (None, None, false),
                 Value::Bool(_) | Value::Number(_) | Value::Array(_) => {
                     self.problem(
                         ProblemKind::Invalid,
@@ -136,17 +138,11 @@ impl Parser {
                     continue;
                 }
             };
-            if targets.len() > 1 {
-                self.problem(
-                    ProblemKind::Unsupported,
-                    path,
-                    format!("transition for `{event}` has several targets; multiple targets are not analyzed yet"),
-                );
-            }
             out.push(RawTransition {
                 event: event.to_owned(),
                 targets,
                 guard,
+                reenter,
             });
         }
         out
@@ -170,16 +166,11 @@ impl Parser {
             None if has_children => Kind::Compound,
             None => Kind::Atomic,
         };
-        if matches!(kind, Kind::Parallel | Kind::History) {
-            let what = if kind == Kind::Parallel {
-                "parallel"
-            } else {
-                "history"
-            };
+        if kind == Kind::History {
             self.problem(
                 ProblemKind::Unsupported,
                 path,
-                format!("{what} states are not analyzed yet"),
+                "history states are not analyzed yet".to_owned(),
             );
         }
         kind

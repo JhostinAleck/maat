@@ -8,6 +8,7 @@ const MARGIN = 20;
 
 export interface PlacedState {
   id: string;
+  width: number;
   x: number;
   y: number;
   initial: boolean;
@@ -62,12 +63,22 @@ export function layout(overview: Overview): Layout {
     const d = depth.get(s) ?? 0;
     columns.set(d, [...(columns.get(d) ?? []), s]);
   }
+  const widthOf = (id: string) => Math.max(NODE_WIDTH, Math.ceil(id.length * 7.4) + 24);
+  const columnWidth = new Map<number, number>();
+  for (const [d, column] of columns) columnWidth.set(d, Math.max(...column.map(widthOf)));
+  const columnX = new Map<number, number>();
+  let cursor = MARGIN;
+  for (const d of [...columns.keys()].sort((a, b) => a - b)) {
+    columnX.set(d, cursor);
+    cursor += (columnWidth.get(d) ?? NODE_WIDTH) + GAP_X;
+  }
   const placed = new Map<string, PlacedState>();
   for (const [d, column] of columns) {
     column.forEach((id, row) => {
       placed.set(id, {
         id,
-        x: MARGIN + d * (NODE_WIDTH + GAP_X),
+        width: widthOf(id),
+        x: columnX.get(d) ?? MARGIN,
         y: MARGIN + row * (NODE_HEIGHT + GAP_Y),
         initial: id === report.initial,
         final: finals.has(id),
@@ -86,7 +97,7 @@ export function layout(overview: Overview): Layout {
     if (from && to) edges.push({ edge, from, to, coverage: coverage.get(edgeKey(edge)) ?? 0 });
   }
   const states = [...placed.values()];
-  const width = Math.max(0, ...states.map((s) => s.x + NODE_WIDTH)) + MARGIN;
+  const width = Math.max(0, ...states.map((s) => s.x + s.width)) + MARGIN;
   const height = Math.max(0, ...states.map((s) => s.y + NODE_HEIGHT)) + MARGIN;
   return { states, edges, width, height };
 }
