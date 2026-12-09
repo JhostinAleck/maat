@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Overview",
+  "type": "object",
+  "properties": {
+    "report": {
+      "$ref": "#/$defs/Report"
+    },
+    "test_paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TestPath"
+      }
+    }
+  },
+  "required": [
+    "report",
+    "test_paths"
+  ],
+  "$defs": {
+    "Edge": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "guard": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "event",
+        "to"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "counterexample": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/FindingKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "state",
+        "message"
+      ]
+    },
+    "FindingKind": {
+      "type": "string",
+      "enum": [
+        "invalid",
+        "unsupported",
+        "unreachable",
+        "dead_end",
+        "forbidden",
+        "not_reachable",
+        "bypass"
+      ]
+    },
+    "Report": {
+      "type": "object",
+      "properties": {
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "finals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "initial": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "machine": {
+          "type": "string"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "machine",
+        "states",
+        "edges",
+        "findings"
+      ]
+    },
+    "TestPath": {
+      "type": "object",
+      "properties": {
+        "covers": {
+          "$ref": "#/$defs/Edge"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        }
+      },
+      "required": [
+        "covers",
+        "steps"
+      ]
+    }
+  }
+}

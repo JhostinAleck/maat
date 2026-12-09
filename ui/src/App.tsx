@@ -4,6 +4,7 @@ import { useResource, type Resource } from "./api/useResource";
 import { FeatureMapView } from "./features/FeatureMapView";
 import { FeatureView } from "./features/FeatureView";
 import { GateDecision } from "./gate/GateDecision";
+import { MachineDiagram } from "./machines/MachineDiagram";
 import { useMessages } from "./i18n/context";
 import { href, parseRoute, type Route } from "./routing/route";
 
@@ -47,12 +48,26 @@ function FeaturesPage({ id }: { id?: string }) {
       {(report) => {
         if (id === undefined) return <FeatureMapView report={report} />;
         const feature = report.features.find((f) => f.feature.id === id);
-        return feature ? (
-          <FeatureView report={feature} />
-        ) : (
-          <p role="alert">{t.features.notFound(id)}</p>
+        if (!feature) return <p role="alert">{t.features.notFound(id)}</p>;
+        return (
+          <>
+            <FeatureView report={feature} />
+            {(feature.feature.anchors?.machines ?? []).map((path) => (
+              <MachineSection key={path} path={path} />
+            ))}
+          </>
         );
       }}
+    </Loaded>
+  );
+}
+
+function MachineSection({ path }: { path: string }) {
+  const load = useCallback((signal: AbortSignal) => api.machine(path, signal), [path]);
+  const resource = useResource(load, `machine:${path}`);
+  return (
+    <Loaded resource={resource}>
+      {(overview) => <MachineDiagram path={path} overview={overview} />}
     </Loaded>
   );
 }

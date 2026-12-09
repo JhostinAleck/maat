@@ -62,12 +62,15 @@ pub fn host_allowed(host: Option<&str>, port: u16) -> bool {
     host.is_some_and(|h| h == format!("127.0.0.1:{port}") || h == format!("localhost:{port}"))
 }
 
-fn api(workspace: &Workspace, path: &str) -> Result<Reply> {
+fn api(workspace: &Workspace, path: &str, query: &str) -> Result<Reply> {
     let today = today();
     let policy = workspace.load_policy(today)?;
     let subject = current_subject(&workspace.root)?;
     if path == "/api/feature-map" {
         return Ok(Reply::json(&feature_map(workspace, &policy, &subject)?));
+    }
+    if path == "/api/machine" {
+        return Ok(machine(workspace, query));
     }
     if path == "/api/gates" {
         let gates: Vec<&GateId> = policy.gates.keys().collect();
@@ -91,6 +94,49 @@ fn api(workspace: &Workspace, path: &str) -> Result<Reply> {
         )?));
     }
     Ok(Reply::error(404, "unknown endpoint"))
+}
+
+fn decode(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        if b == b'%' {
+            let hex = std::str::from_utf8(bytes.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(if b == b'+' { b' ' } else { b });
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+fn machine(workspace: &Workspace, query: &str) -> Reply {
+    let Some(rel) = query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("path="))
+        .and_then(decode)
+    else {
+        return Reply::error(400, "missing ?path=");
+    };
+    let inside = std::path::Path::new(&rel).components().all(|c| {
+        matches!(
+            c,
+            std::path::Component::Normal(_) | std::path::Component::CurDir
+        )
+    });
+    if !inside {
+        return Reply::error(400, "path must stay inside the repository");
+    }
+    let Ok(text) = std::fs::read_to_string(workspace.root.join(&rel)) else {
+        return Reply::error(404, "state machine not found");
+    };
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(json) => Reply::json(&maat_engine::machine::overview(&json)),
+        Err(e) => Reply::error(422, &format!("not valid JSON: {e}")),
+    }
 }
 
 fn asset(path: &str) -> Reply {
@@ -135,9 +181,9 @@ pub fn route(
     if *method != Method::Get {
         return Reply::error(405, "read-only server");
     }
-    let path = url.split('?').next().unwrap_or("/");
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
     if path.starts_with("/api/") {
-        api(workspace, path).unwrap_or_else(|e| Reply::error(500, &format!("{e:#}")))
+        api(workspace, path, query).unwrap_or_else(|e| Reply::error(500, &format!("{e:#}")))
     } else {
         asset(path)
     }

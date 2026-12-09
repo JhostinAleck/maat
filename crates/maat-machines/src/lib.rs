@@ -4,7 +4,8 @@ pub mod model;
 pub mod plugin;
 
 pub use analysis::{
-    Finding, FindingKind, PassThrough, Properties, Report, TestPath, analyze, describe, test_paths,
+    Finding, FindingKind, Overview, PassThrough, Properties, Report, TestPath, analyze, describe,
+    overview, test_paths,
 };
 pub use graph::Edge;
 pub use plugin::verify;

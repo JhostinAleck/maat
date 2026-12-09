@@ -1,5 +1,6 @@
 import type { FeatureMapReport } from "../generated/feature-map";
 import type { GateReport } from "../generated/gate-report";
+import type { Overview } from "../generated/machine-overview";
 
 export class ApiError extends Error {
   constructor(
@@ -22,6 +23,8 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
 export const api = {
   featureMap: (signal: AbortSignal) => getJson<FeatureMapReport>("/api/feature-map", signal),
   gates: (signal: AbortSignal) => getJson<string[]>("/api/gates", signal),
+  machine: (path: string, signal: AbortSignal) =>
+    getJson<Overview>(`/api/machine?path=${encodeURIComponent(path)}`, signal),
   gate: (id: string, signal: AbortSignal) =>
     getJson<GateReport>(`/api/gates/${encodeURIComponent(id)}`, signal),
 };

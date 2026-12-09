@@ -30,6 +30,14 @@ export interface Messages {
   risk: Record<Risk, string>;
   outcome: Record<Outcome, string>;
   pageNotFound: string;
+  machines: {
+    title: (path: string) => string;
+    diagramLabel: (machine: string) => string;
+    summary: (states: number, transitions: number, paths: number) => string;
+    transitions: string;
+    columns: { from: string; event: string; to: string; coverage: string };
+    coverage: (paths: number) => string;
+  };
 }
 
 const en: Messages = {
@@ -84,6 +92,16 @@ const en: Messages = {
     not_applicable: "Not applicable",
   },
   pageNotFound: "Page not found",
+  machines: {
+    title: (path) => `State machine ${path}`,
+    diagramLabel: (machine) => `Diagram of state machine ${machine}`,
+    summary: (states, transitions, paths) =>
+      `${String(states)} states, ${String(transitions)} transitions, ${String(paths)} generated test paths`,
+    transitions: "Transitions",
+    columns: { from: "From", event: "Event", to: "To", coverage: "Test paths" },
+    coverage: (paths) =>
+      paths === 0 ? "not covered" : paths === 1 ? "1 test path" : `${String(paths)} test paths`,
+  },
 };
 
 const es: Messages = {
@@ -138,6 +156,20 @@ const es: Messages = {
     not_applicable: "No aplica",
   },
   pageNotFound: "Página no encontrada",
+  machines: {
+    title: (path) => `Máquina de estado ${path}`,
+    diagramLabel: (machine) => `Diagrama de la máquina de estado ${machine}`,
+    summary: (states, transitions, paths) =>
+      `${String(states)} estados, ${String(transitions)} transiciones, ${String(paths)} caminos de prueba generados`,
+    transitions: "Transiciones",
+    columns: { from: "Desde", event: "Evento", to: "Hacia", coverage: "Caminos de prueba" },
+    coverage: (paths) =>
+      paths === 0
+        ? "sin cubrir"
+        : paths === 1
+          ? "1 camino de prueba"
+          : `${String(paths)} caminos de prueba`,
+  },
 };
 
 export const locales = { en, es } as const;

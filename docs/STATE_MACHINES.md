@@ -72,6 +72,6 @@ maat machine inspect machines/order.json
 maat machine paths machines/order.json --format json
 ```
 
-## In the feature map
+## In the feature map and the UI
 
-A feature's `anchors.machines` must now be a structurally valid state machine, not only valid JSON.
+A feature's `anchors.machines` must be a structurally valid state machine, not only valid JSON. In `maat ui`, each feature shows its machines as a diagram (initial state highlighted, final states with a double border, states with findings in red, transitions exercised by generated test paths in green) followed by a transition table with the number of test paths that cover each transition. The same data is available at `/api/machine?path=<file>`.

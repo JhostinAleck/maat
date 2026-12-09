@@ -66,12 +66,6 @@ const fn default_fresh() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-pub struct MachineOverview {
-    pub report: maat_engine::machine::Report,
-    pub test_paths: Vec<maat_engine::machine::TestPath>,
-}
-
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MachineArgs {
@@ -231,7 +225,7 @@ pub fn definitions() -> Vec<Value> {
                 "required": ["machine"],
                 "additionalProperties": false,
             }),
-            output_schema::<MachineOverview>(),
+            output_schema::<maat_engine::machine::Overview>(),
             true,
         ),
         tool(
@@ -419,9 +413,6 @@ impl Tools {
             .map_err(|e| Outcome::fail(format!("cannot read {}: {e}", args.machine)))?;
         let json: Value = serde_json::from_str(&text)
             .map_err(|e| Outcome::fail(format!("{} is not valid JSON: {e}", args.machine)))?;
-        let report =
-            maat_engine::machine::analyze(&json, &maat_engine::machine::Properties::default());
-        let test_paths = maat_engine::machine::test_paths(&json).unwrap_or_default();
-        Ok(Outcome::ok(&MachineOverview { report, test_paths }))
+        Ok(Outcome::ok(&maat_engine::machine::overview(&json)))
     }
 }

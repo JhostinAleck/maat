@@ -39,7 +39,7 @@ contracts = "ui/src/generated/**"
 i18n = "ui/src/i18n/**"
 routing = "ui/src/routing/**"
 api = "ui/src/api/**"
-views = ["ui/src/gate/**", "ui/src/features/**"]
+views = ["ui/src/gate/**", "ui/src/features/**", "ui/src/machines/**"]
 shell = ["ui/src/App.tsx", "ui/src/main.tsx"]
 
 [rules."architecture.ui-layers".config.allow]

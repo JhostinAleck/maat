@@ -72,6 +72,6 @@ maat machine inspect machines/order.json
 maat machine paths machines/order.json --format json
 ```
 
-## En el mapa de features
+## En el mapa de features y en la UI
 
-Ahora el ancla `anchors.machines` de una feature debe ser una máquina de estado estructuralmente válida, no solo JSON válido.
+El ancla `anchors.machines` de una feature debe ser una máquina de estado estructuralmente válida, no solo JSON válido. En `maat ui`, cada feature muestra sus máquinas como un diagrama (estado inicial resaltado, estados finales con doble borde, estados con hallazgos en rojo y transiciones ejercidas por los caminos de prueba generados en verde), seguido de una tabla de transiciones con la cantidad de caminos de prueba que cubre cada una. Los mismos datos están disponibles en `/api/machine?path=<archivo>`.

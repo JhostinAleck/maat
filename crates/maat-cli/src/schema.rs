@@ -6,7 +6,7 @@ use maat_engine::trust::{Decision, GateSpec};
 use maat_engine::{CheckReport, Explanation, FeatureMapReport, GateReport};
 use schemars::{Schema, schema_for};
 
-pub const NAMES: [&str; 13] = [
+pub const NAMES: [&str; 14] = [
     "evidence",
     "gate",
     "decision",
@@ -20,6 +20,7 @@ pub const NAMES: [&str; 13] = [
     "feature-map",
     "machine-report",
     "test-paths",
+    "machine-overview",
 ];
 
 pub fn by_name(name: &str) -> Option<Schema> {
@@ -37,6 +38,7 @@ pub fn by_name(name: &str) -> Option<Schema> {
         "feature-map" => Some(schema_for!(FeatureMapReport)),
         "machine-report" => Some(schema_for!(maat_engine::machine::Report)),
         "test-paths" => Some(schema_for!(Vec<maat_engine::machine::TestPath>)),
+        "machine-overview" => Some(schema_for!(maat_engine::machine::Overview)),
         _ => None,
     }
 }

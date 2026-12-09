@@ -485,6 +485,40 @@ fn ui_server_is_local_read_only_and_serves_the_api() {
         403
     );
     assert_eq!(http(server.1, "POST", "/api/feature-map", &host).0, 405);
+    let (status, body) = http(
+        server.1,
+        "GET",
+        "/api/machine?path=machines%2Forder.json",
+        &host,
+    );
+    assert_eq!(status, 200, "{body}");
+    let machine: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(machine["report"]["machine"], "order");
+    assert!(
+        machine["test_paths"].as_array().unwrap().len()
+            >= machine["report"]["edges"].as_array().unwrap().len()
+    );
+    assert_eq!(
+        http(
+            server.1,
+            "GET",
+            "/api/machine?path=..%2F..%2Fetc%2Fpasswd",
+            &host
+        )
+        .0,
+        400
+    );
+    assert_eq!(
+        http(
+            server.1,
+            "GET",
+            "/api/machine?path=machines%2Fnope.json",
+            &host
+        )
+        .0,
+        404
+    );
+    assert_eq!(http(server.1, "GET", "/api/machine", &host).0, 400);
     assert_eq!(http(server.1, "GET", "/api/nope", &host).0, 404);
     assert_eq!(http(server.1, "GET", "/api/gates/nope", &host).0, 404);
     assert_eq!(

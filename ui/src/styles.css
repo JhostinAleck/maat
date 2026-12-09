@@ -151,3 +151,58 @@ li[data-severity="error"] {
     display: none;
   }
 }
+
+.diagram {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.diagram .state rect {
+  fill: var(--surface);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.diagram .state[data-initial="true"] rect {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.diagram .state[data-problem="true"] rect {
+  stroke: var(--bad);
+  fill: var(--bad-bg);
+}
+
+.diagram .state text {
+  fill: var(--text);
+  font-size: 13px;
+  font-family: ui-monospace, monospace;
+}
+
+.diagram .transition path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
+}
+
+.diagram .transition[data-covered="true"] path {
+  stroke: var(--ok);
+}
+
+.diagram .transition text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+}
+
+.diagram .arrowhead {
+  fill: var(--muted);
+}
+
+caption {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+}

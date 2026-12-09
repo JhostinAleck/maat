@@ -10,6 +10,7 @@ const schemas = [
     "gate-report",
     "explanation",
     "feature-map",
+    "machine-overview",
 ];
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);

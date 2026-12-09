@@ -64,6 +64,8 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial: Option<String>,
     pub states: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub finals: Vec<String>,
     pub edges: Vec<Edge>,
     pub findings: Vec<Finding>,
 }
@@ -206,6 +208,7 @@ pub fn analyze(config: &Value, props: &Properties) -> Report {
                 machine: String::new(),
                 initial: None,
                 states: Vec::new(),
+                finals: Vec::new(),
                 edges: Vec::new(),
                 findings: vec![Finding {
                     kind: FindingKind::Invalid,
@@ -235,6 +238,7 @@ pub fn analyze(config: &Value, props: &Properties) -> Report {
             machine: machine.id,
             initial: None,
             states: Vec::new(),
+            finals: Vec::new(),
             edges: Vec::new(),
             findings,
         };
@@ -246,6 +250,12 @@ pub fn analyze(config: &Value, props: &Properties) -> Report {
         machine: machine.id,
         initial: Some(graph.initial.clone()),
         states: graph.states.keys().cloned().collect(),
+        finals: graph
+            .states
+            .iter()
+            .filter(|(_, f)| **f)
+            .map(|(s, _)| s.clone())
+            .collect(),
         edges: graph.edges,
         findings,
     }
@@ -273,4 +283,17 @@ pub fn test_paths(config: &Value) -> Result<Vec<TestPath>, String> {
         .collect();
     paths.sort_by(|a, b| (a.steps.len(), &a.covers).cmp(&(b.steps.len(), &b.covers)));
     Ok(paths)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Overview {
+    pub report: Report,
+    pub test_paths: Vec<TestPath>,
+}
+
+pub fn overview(config: &Value) -> Overview {
+    Overview {
+        report: analyze(config, &Properties::default()),
+        test_paths: test_paths(config).unwrap_or_default(),
+    }
 }

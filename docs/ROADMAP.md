@@ -42,7 +42,8 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 ## 3. State machines (in progress)
 
 - Done: XState v5 JSON analysis with structural checks, `forbidden`, `must_reach` and `must_pass_through` properties with counterexamples, test paths covering every transition, the `machines` plugin, `maat machine`, the `maat_machine` MCP tool, and machine validation in feature anchors. See [STATE_MACHINES.md](STATE_MACHINES.md).
-- Next: diagram view with transition coverage in the UI, a Playwright plugin that replays test paths, and parallel states.
+- Done: diagram view in `maat ui` with the transitions covered by generated test paths.
+- Next: a Playwright plugin that replays test paths against the running app and records which transitions real tests exercise, and parallel states.
 
 Original scope:
 
