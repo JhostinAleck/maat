@@ -66,6 +66,7 @@ pub fn install_hook(root: &Path, force: bool) -> Result<PathBuf, EngineError> {
     }
     std::fs::write(&path, "#!/bin/sh\nexec maat hook run commit.before\n")
         .map_err(io(path.display().to_string()))?;
+    #[cfg(unix)]
     make_executable(&path)?;
     Ok(path)
 }
@@ -75,9 +76,4 @@ fn make_executable(path: &Path) -> Result<(), EngineError> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
         .map_err(io(path.display().to_string()))
-}
-
-#[cfg(not(unix))]
-fn make_executable(_: &Path) -> Result<(), EngineError> {
-    Ok(())
 }

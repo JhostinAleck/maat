@@ -49,6 +49,19 @@ fn ci() -> Result<()> {
         "-D",
         "warnings",
     ])?;
+    if !cfg!(windows) {
+        cargo(&[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--locked",
+            "--target",
+            "x86_64-pc-windows-msvc",
+            "--",
+            "-D",
+            "warnings",
+        ])?;
+    }
     cargo(&["test", "--workspace", "--locked"])?;
     schemas::run(true)?;
     arch::run()?;

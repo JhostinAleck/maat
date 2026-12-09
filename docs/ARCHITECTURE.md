@@ -67,7 +67,7 @@ Documents that cross boundaries are versioned contracts: evidence, gate, decisio
 `cargo xtask ci` is the single entry point, identical locally and in CI (Linux, macOS and Windows):
 
 1. `cargo fmt --check`
-2. `cargo clippy -D warnings` with strict lints: no `unwrap`, `panic` or `unsafe`, and no wildcard arms when matching enums.
+2. `cargo clippy -D warnings` with strict lints: no `unwrap`, `panic` or `unsafe`, and no wildcard arms when matching enums. Outside Windows it also runs for the Windows target, to catch code that only compiles there.
 3. `cargo test`: unit, property-based (proptest), snapshot (insta), plugin and end-to-end CLI tests.
 4. Schema drift.
 5. Architecture rules between crates.

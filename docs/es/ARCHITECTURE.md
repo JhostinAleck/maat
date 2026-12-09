@@ -67,7 +67,7 @@ Los documentos que cruzan fronteras son contratos versionados: evidencia, gate, 
 `cargo xtask ci` es el único punto de entrada, idéntico en local y en CI (Linux, macOS y Windows):
 
 1. `cargo fmt --check`
-2. `cargo clippy -D warnings` con lints estrictos: sin `unwrap`, `panic` ni `unsafe`, y sin ramas comodín al hacer match de enums.
+2. `cargo clippy -D warnings` con lints estrictos: sin `unwrap`, `panic` ni `unsafe`, y sin ramas comodín al hacer match de enums. Fuera de Windows también se ejecuta para el target de Windows, para atrapar código que solo compila allí.
 3. `cargo test`: pruebas unitarias, basadas en propiedades (proptest), de snapshots (insta), de plugins y de CLI de extremo a extremo.
 4. Deriva de esquemas.
 5. Reglas de arquitectura entre crates.
