@@ -113,6 +113,11 @@ enum RoutineCommand {
             help = "Send remediation tasks to the routine's dispatch and escalate commands"
         )]
         dispatch: bool,
+        #[arg(
+            long,
+            help = "Skip the verifications when this exact code was already verified by the routine"
+        )]
+        skip_if_unchanged: bool,
     },
 }
 
@@ -293,9 +298,19 @@ fn run(cli: Cli) -> Result<u8> {
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
         Command::Feature(command) => run_feature(&dir, command, format),
         Command::Machine(command) => run_machine(&dir, &command, format),
-        Command::Routine(RoutineCommand::Run { routine, dispatch }) => {
-            run_routine(&dir, &routine, dispatch, format)
-        }
+        Command::Routine(RoutineCommand::Run {
+            routine,
+            dispatch,
+            skip_if_unchanged,
+        }) => run_routine(
+            &dir,
+            &routine,
+            maat_engine::RunOptions {
+                dispatch,
+                skip_if_unchanged,
+            },
+            format,
+        ),
         Command::Findings { status } => run_findings(&dir, &status, format),
         Command::Mcp => {
             maat_mcp::run_stdio(dir, std::env::current_exe().ok())?;
@@ -367,7 +382,12 @@ fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> 
     }
 }
 
-fn run_routine(dir: &Path, routine: &str, dispatch: bool, format: Format) -> Result<u8> {
+fn run_routine(
+    dir: &Path,
+    routine: &str,
+    options: maat_engine::RunOptions,
+    format: Format,
+) -> Result<u8> {
     let workspace = Workspace::discover(dir)?;
     let policy = workspace.load_policy(today())?;
     let subject = current_subject(&workspace.root)?;
@@ -383,7 +403,7 @@ fn run_routine(dir: &Path, routine: &str, dispatch: bool, format: Format) -> Res
         &subject,
         exe.as_deref(),
         now,
-        dispatch,
+        options,
     )?;
     emit(format, &report, render::routine)?;
     Ok(if report.open + report.escalated == 0 {

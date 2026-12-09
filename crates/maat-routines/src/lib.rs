@@ -69,6 +69,22 @@ pub struct Finding {
 pub struct Ledger {
     pub schema_version: u32,
     pub findings: BTreeMap<String, Finding>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub runs: BTreeMap<RoutineId, LastRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LastRun {
+    pub subject: Subject,
+    pub at_ms: u64,
+}
+
+impl Ledger {
+    pub fn already_verified(&self, routine: &RoutineId, subject: &Subject) -> bool {
+        self.runs
+            .get(routine)
+            .is_some_and(|run| &run.subject == subject)
+    }
 }
 
 impl Default for Ledger {
@@ -76,6 +92,7 @@ impl Default for Ledger {
         Self {
             schema_version: LEDGER_SCHEMA_VERSION,
             findings: BTreeMap::new(),
+            runs: BTreeMap::new(),
         }
     }
 }
@@ -197,6 +214,15 @@ pub fn observe(
                 changes.opened.push(fp.clone());
             }
         }
+    }
+    if let Some(first) = evaluated.first() {
+        next.runs.insert(
+            routine.clone(),
+            LastRun {
+                subject: first.subject.clone(),
+                at_ms: now_ms,
+            },
+        );
     }
     let evaluated_rules: std::collections::BTreeSet<&RuleId> =
         evaluated.iter().map(|e| &e.rule).collect();

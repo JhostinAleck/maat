@@ -18,7 +18,7 @@ pub use explain::{Explanation, explain};
 pub use features::{FeatureMapReport, FeatureReport, FeatureRule, feature_map};
 pub use gate::{EvidenceSource, GateReport, GateRequest, evaluate_gate};
 pub use init::{init, install_hook};
-pub use routine::{RoutineReport, load_ledger, run_routine};
+pub use routine::{RoutineReport, RunOptions, load_ledger, run_routine};
 pub use sarif::to_sarif;
 pub use subject::current_subject;
 pub use workspace::{Workspace, today};

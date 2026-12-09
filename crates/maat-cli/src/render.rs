@@ -398,7 +398,14 @@ pub fn findings(findings: &[Finding]) -> String {
 }
 
 pub fn routine(report: &RoutineReport) -> String {
-    let mut out = check(&report.check);
+    let mut out = if report.skipped {
+        format!(
+            "routine {}: this code was already verified; verifications skipped\n",
+            report.routine
+        )
+    } else {
+        check(&report.check)
+    };
     let c = &report.changes;
     let _ = writeln!(
         out,

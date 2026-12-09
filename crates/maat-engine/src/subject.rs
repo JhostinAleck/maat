@@ -35,6 +35,7 @@ fn head(root: &Path) -> Option<String> {
 pub fn current_subject(root: &Path) -> Result<Subject, EngineError> {
     git(root, &["rev-parse", "--is-inside-work-tree"])?;
     let exclude = format!(":(exclude){EVIDENCE_DIR}");
+    let exclude_ledger = ":(exclude).maat/ledger".to_owned();
     let head = head(root);
     let status = git(
         root,
@@ -46,6 +47,7 @@ pub fn current_subject(root: &Path) -> Result<Subject, EngineError> {
             "--",
             ".",
             &exclude,
+            &exclude_ledger,
         ],
     )?;
     if let Some(sha) = &head
@@ -55,7 +57,18 @@ pub fn current_subject(root: &Path) -> Result<Subject, EngineError> {
     }
 
     let diff = match &head {
-        Some(_) => git(root, &["diff", "HEAD", "--binary", "--", ".", &exclude])?,
+        Some(_) => git(
+            root,
+            &[
+                "diff",
+                "HEAD",
+                "--binary",
+                "--",
+                ".",
+                &exclude,
+                &exclude_ledger,
+            ],
+        )?,
         None => Vec::new(),
     };
     let listed = if head.is_some() {
@@ -69,6 +82,7 @@ pub fn current_subject(root: &Path) -> Result<Subject, EngineError> {
                 "--",
                 ".",
                 &exclude,
+                &exclude_ledger,
             ],
         )?
     } else {
@@ -83,6 +97,7 @@ pub fn current_subject(root: &Path) -> Result<Subject, EngineError> {
                 "--",
                 ".",
                 &exclude,
+                &exclude_ledger,
             ],
         )?
     };

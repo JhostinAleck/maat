@@ -89,5 +89,7 @@ require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui
 
 [routines.nightly]
 rules = ["fuzz.properties", "fuzz.xstate-differential", "conformance.order-demo"]
-max_attempts = 3
-cooldown_minutes = 720
+max_attempts = 2
+cooldown_minutes = 1440
+dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
+escalate = ["node", "scripts/routines/gesso-dispatch.mjs"]

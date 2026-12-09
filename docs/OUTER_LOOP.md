@@ -43,8 +43,25 @@ Agents can also pull work through the MCP tool `maat_findings`, which returns op
 
 ## Scheduling
 
+### On a machine you control
+
+`scripts/routines/nightly.sh` is built to cost as little as possible:
+
+- it refreshes a separate worktree of `origin/main`, so your working copy and its builds are untouched, and uses its own `CARGO_TARGET_DIR`, so builds are incremental and never contend with development builds;
+- it runs `maat routine run nightly --dispatch --skip-if-unchanged`: when `main` has not moved since the last verified run, the verifications are skipped and only pending dispatches and escalations advance;
+- it exits quietly when a path it needs lives on a volume that is not mounted.
+
+A launchd agent runs it once a day at a low priority (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), with machine-specific paths in the agent's environment rather than in the repository.
+
+### Gesso
+
+`scripts/routines/gesso-dispatch.mjs` turns tasks into Gesso missions: one mission per finding, created on the first dispatch; later attempts and escalation are logged to that same mission through `GESSO_MISSION`. It always runs `gesso` from its own directory with no `GESSO_SESSION`, because Gesso otherwise attaches CLI calls to any live agent session whose directory matches.
+
+### On GitHub Actions
+
+
 `.github/workflows/routines.yml` runs a routine on demand on GitHub Actions, keeps the ledger in the Actions cache between runs and uploads the report and ledger as artifacts. It has no schedule until one is added. On a machine you control, any scheduler can run `maat routine run nightly --dispatch` in the repository.
 
 ## MAAT's own routine
 
-`nightly` runs the property tests of the pure crates with 4,096 cases each, the differential test against real XState with 3,000 random runs, and the Playwright conformance demo. Its `dispatch` and `escalate` commands are not set.
+`nightly` runs the property tests of the pure crates with 4,096 cases each, the differential test against real XState with 3,000 random runs, and the Playwright conformance demo. It dispatches and escalates to Gesso with two attempts, 24 hours apart.

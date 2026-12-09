@@ -34,6 +34,7 @@ pub struct RoutineReport {
     pub actions: Vec<ActionOutcome>,
     pub open: usize,
     pub escalated: usize,
+    pub skipped: bool,
 }
 
 pub fn ledger_path(workspace: &Workspace) -> PathBuf {
@@ -101,6 +102,12 @@ fn verify_gate(policy: &ResolvedPolicy) -> String {
         .map_or_else(|| "merge".to_owned(), ToString::to_string)
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RunOptions {
+    pub dispatch: bool,
+    pub skip_if_unchanged: bool,
+}
+
 pub fn run_routine(
     workspace: &Workspace,
     policy: &ResolvedPolicy,
@@ -108,21 +115,35 @@ pub fn run_routine(
     subject: &Subject,
     maat_exe: Option<&Path>,
     now_ms: u64,
-    dispatch: bool,
+    options: RunOptions,
 ) -> Result<RoutineReport, EngineError> {
     let spec = policy
         .routines
         .get(routine)
         .ok_or_else(|| EngineError::UnknownRoutine(routine.to_string()))?;
-    let report = check(
-        workspace,
-        policy,
-        subject,
-        &Selection::Rules(spec.rules.clone()),
-        maat_exe,
-    )?;
-    let evidence: Vec<_> = report.results.iter().map(|r| r.evidence.clone()).collect();
-    let (mut ledger, changes) = observe(&load_ledger(workspace)?, routine, &evidence, now_ms);
+    let previous = load_ledger(workspace)?;
+    let skipped = options.skip_if_unchanged && previous.already_verified(routine, subject);
+    let (report, mut ledger, changes) = if skipped {
+        (
+            CheckReport {
+                subject: subject.clone(),
+                results: Vec::new(),
+            },
+            previous,
+            Changes::default(),
+        )
+    } else {
+        let report = check(
+            workspace,
+            policy,
+            subject,
+            &Selection::Rules(spec.rules.clone()),
+            maat_exe,
+        )?;
+        let evidence: Vec<_> = report.results.iter().map(|r| r.evidence.clone()).collect();
+        let (ledger, changes) = observe(&previous, routine, &evidence, now_ms);
+        (report, ledger, changes)
+    };
 
     let budget = Budget {
         max_attempts: spec.max_attempts.unwrap_or(DEFAULT_MAX_ATTEMPTS),
@@ -133,7 +154,7 @@ pub fn run_routine(
     };
     let gate = verify_gate(policy);
     let mut actions = Vec::new();
-    if dispatch {
+    if options.dispatch {
         for action in plan(&ledger, routine, budget, now_ms) {
             let command = match &action {
                 Action::Dispatch { .. } => &spec.dispatch,
@@ -178,5 +199,6 @@ pub fn run_routine(
         actions,
         open,
         escalated,
+        skipped,
     })
 }

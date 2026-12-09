@@ -9,6 +9,15 @@
         "$ref": "#/$defs/Finding"
       }
     },
+    "runs": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$": {
+          "$ref": "#/$defs/LastRun"
+        }
+      }
+    },
     "schema_version": {
       "type": "integer",
       "format": "uint32",
@@ -207,6 +216,23 @@
       "enum": [
         "violation",
         "inconclusive"
+      ]
+    },
+    "LastRun": {
+      "type": "object",
+      "properties": {
+        "at_ms": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        }
+      },
+      "required": [
+        "subject",
+        "at_ms"
       ]
     },
     "Location": {

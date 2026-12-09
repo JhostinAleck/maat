@@ -84,6 +84,18 @@ fn self_gate(extra: &[&str]) -> Result<()> {
     Ok(())
 }
 
+fn node(args: &[&str]) -> Result<()> {
+    println!("$ node {}", args.join(" "));
+    let status = Command::new("node")
+        .args(args)
+        .current_dir(root())
+        .status()?;
+    if !status.success() {
+        bail!("node {} failed", args.join(" "));
+    }
+    Ok(())
+}
+
 fn ci() -> Result<()> {
     cargo(&["fmt", "--all", "--check"])?;
     cargo(&[
@@ -119,6 +131,7 @@ fn ci() -> Result<()> {
     pnpm_in(package, &["install", "--frozen-lockfile"], &[])?;
     pnpm_in(package, &["run", "check"], &[("MAAT_BIN", &maat)])?;
     pnpm_in(package, &["exec", "playwright", "install", "chromium"], &[])?;
+    node(&["--test", "scripts/routines/"])?;
     self_gate(&[])?;
     println!("ci: ok");
     Ok(())

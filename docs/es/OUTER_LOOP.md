@@ -43,8 +43,25 @@ Los agentes también pueden tomar trabajo mediante la tool MCP `maat_findings`, 
 
 ## Programación
 
+### En una máquina propia
+
+`scripts/routines/nightly.sh` está pensado para gastar lo mínimo:
+
+- actualiza un worktree aparte de `origin/main`, así que tu copia de trabajo y sus compilaciones no se tocan, y usa su propio `CARGO_TARGET_DIR`, así que las compilaciones son incrementales y nunca compiten con las de desarrollo;
+- ejecuta `maat routine run nightly --dispatch --skip-if-unchanged`: si `main` no se movió desde la última ejecución verificada, las verificaciones se saltan y solo avanzan los despachos y escalamientos pendientes;
+- termina sin hacer nada si una ruta que necesita está en un volumen que no está montado.
+
+Un agente de launchd lo ejecuta una vez al día con prioridad baja (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), con las rutas propias de la máquina en el entorno del agente y no en el repositorio.
+
+### Gesso
+
+`scripts/routines/gesso-dispatch.mjs` convierte las tareas en misiones de Gesso: una misión por hallazgo, creada en el primer despacho; los intentos siguientes y el escalamiento se registran en esa misma misión mediante `GESSO_MISSION`. Siempre ejecuta `gesso` desde su propio directorio y sin `GESSO_SESSION`, porque de lo contrario Gesso asocia las llamadas de la CLI a cualquier sesión de agente activa cuyo directorio coincida.
+
+### En GitHub Actions
+
+
 `.github/workflows/routines.yml` ejecuta una rutina a demanda en GitHub Actions, conserva el registro en la caché de Actions entre ejecuciones y sube el reporte y el registro como artefactos. No tiene programación hasta que se le agregue una. En una máquina propia, cualquier programador de tareas puede ejecutar `maat routine run nightly --dispatch` en el repositorio.
 
 ## La rutina del propio MAAT
 
-`nightly` ejecuta las pruebas de propiedades de los crates puros con 4,096 casos cada una, la prueba diferencial contra XState real con 3,000 ejecuciones aleatorias y la demo de conformidad con Playwright. Sus comandos `dispatch` y `escalate` no están configurados.
+`nightly` ejecuta las pruebas de propiedades de los crates puros con 4,096 casos cada una, la prueba diferencial contra XState real con 3,000 ejecuciones aleatorias y la demo de conformidad con Playwright. Despacha y escala a Gesso con dos intentos, separados por 24 horas.

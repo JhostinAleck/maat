@@ -28,6 +28,9 @@
     "routine": {
       "$ref": "#/$defs/RoutineId"
     },
+    "skipped": {
+      "type": "boolean"
+    },
     "subject": {
       "$ref": "#/$defs/Subject"
     }
@@ -39,7 +42,8 @@
     "changes",
     "actions",
     "open",
-    "escalated"
+    "escalated",
+    "skipped"
   ],
   "$defs": {
     "Action": {

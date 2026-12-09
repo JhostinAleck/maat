@@ -653,3 +653,29 @@ fn the_outer_loop_dispatches_escalates_and_closes_only_when_fixed() {
         "fixed findings are never dispatched again"
     );
 }
+
+#[test]
+fn unchanged_code_is_not_verified_twice() {
+    let repo = Repo::new();
+    let config = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    repo.write(
+        ".maat/maat.toml",
+        &format!("{config}\n[routines.nightly]\nrules = [\"architecture.layers\"]\n"),
+    );
+    repo.commit("add routine");
+
+    let (_, first) = repo.json(&["routine", "run", "nightly", "--skip-if-unchanged"]);
+    assert_eq!(first["skipped"], false);
+    assert_eq!(first["check"]["results"].as_array().unwrap().len(), 1);
+    let (code, second) = repo.json(&["routine", "run", "nightly", "--skip-if-unchanged"]);
+    assert_eq!(second["skipped"], true);
+    assert_eq!(second["check"]["results"].as_array().unwrap().len(), 0);
+    assert_eq!(code, 10, "skipping does not hide open findings");
+    assert_eq!(second["open"], 1);
+
+    fix(&repo);
+    repo.commit("fix");
+    let (code, third) = repo.json(&["routine", "run", "nightly", "--skip-if-unchanged"]);
+    assert_eq!(third["skipped"], false);
+    assert_eq!(code, 0);
+}
