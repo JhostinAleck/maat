@@ -8,44 +8,45 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 
 - Workspace de Rust con lints estrictos, toolchain fijada y reglas de dependencia entre crates.
 - Dominio: identificadores, `Outcome`, `Assurance`, `Evidence` con invariantes.
-- Gate puro y fail-closed con seis propiedades verificadas.
-- CLI `maat gate evaluate` y `maat schema`, con códigos de salida y pruebas de extremo a extremo.
-- JSON Schemas generados y tipos de TypeScript derivados, con verificaciones de divergencia.
+- Gate puro y fail-closed verificado con propiedades.
+- JSON Schemas generados y tipos de TypeScript derivados, con verificación de deriva.
 - UI mínima que muestra una decisión, en inglés y español.
 - CI en Linux, macOS y Windows.
 
-## 1. MVP vertical
+## 1. MVP vertical (hecho)
 
-1. `maat init` crea `.maat/maat.yaml`.
-2. Carga y validación de la configuración contra su esquema.
-3. Resolución de políticas: organización → repositorio → ruta, con `locked` y excepciones que expiran.
-4. Host de plugins por subproceso.
-5. Primer plugin real: límites de imports de TypeScript/JavaScript usando oxc.
-6. Hooks `commit.before` y `merge.before`.
-7. Almacén local de evidencia y exportación SARIF.
+1. `maat init` crea `.maat/maat.toml` e ignora el almacén de evidencia.
+2. Configuración TOML validada por tipos estrictos y un esquema publicado.
+3. Resolución de políticas a través de capas `extends`, con reglas bloqueadas y excepciones que vencen.
+4. Host de plugins por subproceso con entorno limpiado, timeouts y límites de salida.
+5. Plugin architecture para límites de importación JS/TS usando oxc.
+6. Hooks `commit.before` y `merge.before`, y `maat hook install`.
+7. Almacén local de evidencia con integridad por hash de contenido.
 8. Detección de debilitamiento de políticas → `require_approval`.
-9. `maat explain --json`: qué falló, por qué aplica, dónde se define y cómo reproducirlo.
-10. Repositorio de ejemplo con violaciones deliberadas y una prueba que recorre todo el ciclo: bloquear → corregir → permitir.
-11. MAAT verificándose a sí mismo en su propio CI.
+9. `maat check --format json` le da al agente qué falló, dónde, por qué aplica, dónde se define la regla y cómo reproducirlo.
+10. Repositorio de ejemplo con una violación deliberada, y pruebas de extremo a extremo de todo el ciclo: bloquear → corregir → permitir, además de intentos de rebajar una regla bloqueada, debilitar una política, romper un plugin y falsificar evidencia.
+11. MAAT verifica las capas de su propia UI en su CI con `--fresh`.
 
-## 2. Mapa de funcionalidades y UI
+Aún abierto del alcance del MVP: exportación SARIF y un comando dedicado `maat explain`.
 
-- `.maat/features/*.yaml` con anclas verificables: rutas, archivos, máquinas y pruebas etiquetadas.
-- Anclas faltantes → `failed`; funcionalidades sin evidencia reciente → `unknown`.
-- `maat ui`: servidor local con la UI embebida (mapa de funcionalidades, detalle y estado del gate).
+## 2. Mapa de features y UI
+
+- `.maat/features/*.toml` con anclas verificables: rutas, archivos, máquinas y pruebas etiquetadas.
+- Anclas faltantes → `failed`; features sin evidencia reciente → `unknown`.
+- `maat ui`: servidor local con la UI embebida (mapa de features, detalle y estado de gates).
 - Servidor MCP para agentes.
 
-## 3. Máquinas de estados
+## 3. Máquinas de estado
 
 - Formato JSON de XState v5.
 - Validación estática: estados inalcanzables, estados prohibidos alcanzables, callejones sin salida.
-- Generación de caminos para pruebas basadas en modelos; un plugin de Playwright que las ejecuta.
+- Generación de rutas para pruebas basadas en modelos; un plugin de Playwright que las ejecute.
 - Vista de diagrama con cobertura de transiciones.
 
-## 4. Bucle exterior
+## 4. Ciclo externo
 
-Solo cuando las iteraciones 1 a 3 bloqueen los cambios malos de forma fiable: rutinas programadas que ejecutan verificadores y fuzzers de forma continua, guardan contraejemplos y abren PRs de corrección mediante agentes, y cada PR sigue pasando por los mismos gates.
+Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambios malos: rutinas programadas que ejecutan verificadores y fuzzers de manera continua, almacenan contraejemplos y abren PRs de corrección mediante agentes, con cada PR pasando los mismos gates.
 
 ## Más adelante
 
-Conformidad en ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, `cargo-deny`, pruebas de mutación con `cargo-mutants` y edición desde la UI.
+Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, `cargo-deny`, mutation testing con `cargo-mutants` y edición desde la UI.

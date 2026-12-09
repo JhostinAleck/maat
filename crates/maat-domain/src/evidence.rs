@@ -158,7 +158,8 @@ pub struct Evidence {
     pub subject: Subject,
     pub inputs: Digest,
     pub outcome: Outcome,
-    pub assurance: Assurance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assurance: Option<Assurance>,
     #[serde(default)]
     pub scope: Scope,
     pub duration_ms: u64,
@@ -183,6 +184,8 @@ pub enum EvidenceViolation {
     PassWithError,
     #[error("outcome `failed` requires reproduction instructions")]
     FailureWithoutReproduction,
+    #[error("a satisfying outcome must declare its assurance")]
+    SatisfyingWithoutAssurance,
 }
 
 impl Evidence {
@@ -196,6 +199,9 @@ impl Evidence {
             violations.push(EvidenceViolation::UnsupportedSchemaVersion {
                 found: self.schema_version,
             });
+        }
+        if self.outcome.is_satisfying() && self.assurance.is_none() {
+            violations.push(EvidenceViolation::SatisfyingWithoutAssurance);
         }
         match self.outcome {
             Outcome::Failed => {

@@ -50,7 +50,7 @@ pub fn evidence(
         subject,
         inputs: Digest::new("sha256:bb").unwrap(),
         outcome,
-        assurance,
+        assurance: Some(assurance),
         scope: Scope::default(),
         duration_ms: 1,
         recorded_at_ms: u64::from(id),

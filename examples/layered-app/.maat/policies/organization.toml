@@ -1,0 +1,30 @@
+version = 1
+id = "organization.base"
+
+[plugins.architecture]
+command = ["maat", "plugin", "exec", "architecture"]
+timeout_ms = 30000
+
+[rules."architecture.layers"]
+plugin = "architecture"
+requirement = "mandatory"
+locked = true
+
+[rules."architecture.layers".config.layers]
+domain = "src/domain/**"
+application = "src/application/**"
+infrastructure = "src/infrastructure/**"
+
+[rules."architecture.layers".config.allow]
+application = ["domain"]
+infrastructure = ["domain", "application"]
+
+[rules."architecture.layers".config.deny_packages]
+domain = ["pg"]
+
+[gates.merge]
+require = ["architecture.layers"]
+
+[hooks]
+"commit.before" = ["architecture.layers"]
+"merge.before" = ["architecture.layers"]

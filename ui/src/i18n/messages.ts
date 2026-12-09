@@ -19,6 +19,7 @@ const en: Messages = {
   verdict: {
     allow: "Allowed",
     block: "Blocked",
+    require_approval: "Approval required",
     require_verification: "Verification required",
   },
   status: {
@@ -41,6 +42,7 @@ const es: Messages = {
   verdict: {
     allow: "Permitido",
     block: "Bloqueado",
+    require_approval: "Requiere aprobación",
     require_verification: "Falta verificación",
   },
   status: {

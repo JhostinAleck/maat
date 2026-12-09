@@ -2,11 +2,11 @@
 
 > Versión en inglés (principal): [../PLUGIN_PROTOCOL.md](../PLUGIN_PROTOCOL.md)
 
-**Estado: propuesta, no implementada.**
+**Estado: versión 1 implementada.** Esquemas: `maat schema verify-request` y `maat schema verify-response`.
 
-## Decisión inicial
+## Transporte
 
-Los plugins son **procesos externos** que intercambian JSON por stdin y stdout. Agnóstico al lenguaje, fácil de depurar y no ata el núcleo a ningún runtime. Ver [ADR-0006](adr/0006-subprocess-plugins.md).
+Los plugins son **procesos externos** que intercambian un documento JSON en cada sentido por stdin y stdout ([ADR-0006](adr/0006-subprocess-plugins.md)). Los plugins propios se compilan dentro de `maat` y se ejecutan como `maat plugin exec <name>`, siempre como subproceso ([ADR-0012](adr/0012-bundled-plugins.md)).
 
 Alternativas consideradas:
 
@@ -17,30 +17,45 @@ Alternativas consideradas:
 | WASM (component model) | Aislamiento real y permisos de grano fino | Pocas herramientas de verificación compilan a WASM; ecosistema joven |
 | Bibliotecas dinámicas | Rápidas | Sin aislamiento; ABI frágil |
 
-JSON-RPC persistente y WASM siguen siendo evoluciones compatibles: el contrato de mensajes se mantiene, solo cambia el transporte.
+## Declarar un plugin
 
-## Manifiesto
-
-```json
-{
-  "protocol": 1,
-  "id": "architecture",
-  "version": "0.1.0",
-  "command": ["maat-plugin-architecture"],
-  "capabilities": {
-    "rules": ["architecture.layers", "architecture.cycles"]
-  },
-  "permissions": { "read": ["**"], "network": false, "env": [] }
-}
+```toml
+[plugins.architecture]
+command = ["maat", "plugin", "exec", "architecture"]
+timeout_ms = 30000
 ```
 
-## Ciclo de vida de la verificación
+Un comando que empieza con `maat` ejecuta el binario que se está ejecutando en ese momento. Un comando que contiene `/` o `\` es relativo a la raíz del repositorio. Cualquier otro se busca en el `PATH`.
 
-1. MAAT escribe un `VerifyRequest` en el stdin del plugin: protocolo, regla, configuración efectiva, raíz del repositorio, sujeto, archivos modificados y límites de tiempo.
-2. El plugin responde con un `VerifyResponse` por stdout: outcome, assurance, diagnósticos, artefactos y reproducción.
-3. El motor envuelve la respuesta en un `Evidence`: agrega política, verificador, sujeto, digest de la entrada, tiempos e identificador. **Un plugin nunca construye la evidencia completa**, por lo que no puede mentir sobre el sujeto ni sobre la política.
-4. Un stdout que no sea JSON, un código de salida distinto de cero o un timeout producen `outcome: error`, nunca `passed`.
+## Ciclo de vida de una verificación
+
+1. MAAT escribe un `VerifyRequest` en stdin: `protocol`, `rule`, `config` efectiva, `root` del repositorio y los globs `exclude` de las excepciones activas.
+2. El plugin escribe un `VerifyResponse` en stdout: `protocol`, `version`, `engine` opcional, `outcome`, `assurance`, `scope` y `diagnostics`.
+3. El motor envuelve la respuesta en un `Evidence`: agrega la referencia a la política, el verificador, el sujeto, el digest de entrada, los tiempos, el comando de reproducción y el id derivado del contenido. **Un plugin nunca construye la evidencia completa**, así que no puede mentir sobre el sujeto ni sobre la política.
+4. Si la respuesta es inconsistente (por ejemplo `failed` sin un diagnóstico de error), el motor registra `error` y explica por qué.
+
+## Garantías del host
+
+- Entorno limpiado salvo `PATH`, `HOME`, `USERPROFILE`, `SYSTEMROOT`, `TEMP`, `TMP`, `LANG` y `PATHEXT`.
+- El directorio de trabajo es la raíz del repositorio.
+- Timeout (60 s por defecto), tras el cual el proceso se termina.
+- Stdout limitado a 16 MiB, stderr a 64 KiB.
+- Un fallo al iniciar, un código de salida distinto de cero, JSON inválido, una discrepancia de protocolo o un timeout producen `outcome: error`, nunca `passed`.
+- Las reglas se ejecutan en paralelo; los resultados se reportan en el orden de las reglas.
 
 ## Versionado
 
-`protocol` es un entero. MAAT soporta un rango explícito de versiones; un plugin fuera de él se rechaza con un diagnóstico claro. Los mensajes se definen como tipos de Rust con esquemas generados, igual que la evidencia.
+`protocol` es un entero, actualmente `1`. Los mensajes rechazan campos desconocidos, así que cualquier cambio en ellos es una nueva versión del protocolo.
+
+## El plugin architecture
+
+Configuración de `maat plugin exec architecture`:
+
+| Clave | Significado |
+|---|---|
+| `layers` | Nombre de capa → glob o lista de globs (relativos al repositorio). Los archivos que no están en ninguna capa se ignoran. |
+| `allow` | Capa → capas que puede importar. Las importaciones dentro de la misma capa siempre se permiten. |
+| `deny_packages` | Capa → paquetes npm que no debe importar (`pg`, `@scope/pkg`). |
+| `ignore_dynamic_imports` | Cuando es `false` (por defecto), un `import()` con un especificador calculado hace que el resultado sea `unknown`. |
+
+Analiza archivos `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` y `.cjs` con oxc, respeta `.gitignore` y verifica importaciones estáticas, reexportaciones e importaciones dinámicas literales. Los especificadores relativos se resuelven a archivos, incluidos `.js` → `.ts` y archivos `index`. Los archivos que no se pueden analizar hacen que el resultado sea `unknown`. Aún no soportado: `require()` y los alias de rutas de `tsconfig.json`.

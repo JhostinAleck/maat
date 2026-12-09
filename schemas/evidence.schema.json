@@ -10,7 +10,14 @@
       }
     },
     "assurance": {
-      "$ref": "#/$defs/Assurance"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Assurance"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "diagnostics": {
       "type": "array",
@@ -79,7 +86,6 @@
     "subject",
     "inputs",
     "outcome",
-    "assurance",
     "duration_ms",
     "recorded_at_ms"
   ],

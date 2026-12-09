@@ -1,19 +1,26 @@
-use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
-use maat_domain::{Digest, Evidence, Subject};
-use maat_trust::{Decision, GateSpec, RequirementStatus, Verdict, evaluate};
+use maat_engine::domain::{GateId, RuleId};
+use maat_engine::policy::{HookEvent, weakenings};
+use maat_engine::protocol::VerifyRequest;
+use maat_engine::trust::Verdict;
+use maat_engine::{
+    CheckReport, EvidenceSource, GateRequest, Selection, Workspace, current_subject, evaluate_gate,
+    gate::base_policy, today,
+};
+use serde::Serialize;
 
-use crate::schema;
+use crate::{render, schema};
 
-pub const EXIT_ALLOW: u8 = 0;
+pub const EXIT_OK: u8 = 0;
 pub const EXIT_FAILURE: u8 = 1;
 pub const EXIT_BLOCK: u8 = 10;
 pub const EXIT_REQUIRE_VERIFICATION: u8 = 11;
+pub const EXIT_REQUIRE_APPROVAL: u8 = 12;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -22,14 +29,45 @@ pub const EXIT_REQUIRE_VERIFICATION: u8 = 11;
     about = "Engineering governance and verification engine"
 )]
 struct Cli {
+    #[arg(
+        short = 'C',
+        long,
+        global = true,
+        help = "Run as if started in this directory"
+    )]
+    directory: Option<PathBuf>,
+    #[arg(long, value_enum, default_value_t = Format::Human, global = true)]
+    format: Format,
     #[command(subcommand)]
     command: Command,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Format {
+    Human,
+    Json,
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = "Create .maat/maat.toml and ignore the evidence store")]
+    Init {
+        #[arg(long)]
+        force: bool,
+    },
+    #[command(about = "Run verifications, store evidence and report the results")]
+    Check {
+        #[arg(long = "rule")]
+        rules: Vec<String>,
+    },
+    #[command(subcommand, about = "Run or install hooks")]
+    Hook(HookCommand),
     #[command(subcommand, about = "Evaluate trust gates")]
     Gate(GateCommand),
+    #[command(subcommand, about = "Inspect policies")]
+    Policy(PolicyCommand),
+    #[command(subcommand, hide = true)]
+    Plugin(PluginCommand),
     #[command(about = "Print the JSON Schema of a MAAT document")]
     Schema {
         #[arg(value_parser = clap::builder::PossibleValuesParser::new(schema::NAMES))]
@@ -38,30 +76,62 @@ enum Command {
 }
 
 #[derive(Debug, Subcommand)]
-enum GateCommand {
-    #[command(about = "Decide whether a gate allows an operation, given evidence")]
-    Evaluate {
-        #[arg(long, help = "Gate definition (JSON)")]
-        gate: PathBuf,
-        #[arg(
-            long,
-            conflicts_with = "subject_tree",
-            required_unless_present = "subject_tree"
-        )]
-        subject_commit: Option<String>,
-        #[arg(long)]
-        subject_tree: Option<String>,
-        #[arg(long, num_args = 0.., help = "Evidence documents (JSON)")]
-        evidence: Vec<PathBuf>,
-        #[arg(long, value_enum, default_value_t = Format::Human)]
-        format: Format,
+enum PluginCommand {
+    #[command(
+        about = "Run a bundled plugin: reads a VerifyRequest on stdin, writes a VerifyResponse"
+    )]
+    Exec {
+        #[arg(value_parser = ["architecture"])]
+        name: String,
     },
 }
 
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum Format {
-    Human,
-    Json,
+#[derive(Debug, Subcommand)]
+enum HookCommand {
+    #[command(about = "Run the rules attached to a hook event")]
+    Run {
+        #[arg(value_parser = ["commit.before", "merge.before"])]
+        event: String,
+    },
+    #[command(about = "Install a git pre-commit hook that runs commit.before")]
+    Install {
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum GateCommand {
+    #[command(about = "Decide whether a gate allows the current code")]
+    Evaluate {
+        gate: String,
+        #[arg(
+            long,
+            help = "Git revision to compare policies against, e.g. origin/main"
+        )]
+        base: Option<String>,
+        #[arg(
+            long,
+            help = "A trusted reviewer approved policy changes (set by CI, never by agents)"
+        )]
+        policy_changes_approved: bool,
+        #[arg(
+            long,
+            help = "Run the gate's verifications now and ignore stored evidence (use in CI)"
+        )]
+        fresh: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum PolicyCommand {
+    #[command(about = "Show the effective policy and where each rule comes from")]
+    Resolve,
+    #[command(about = "List policy changes since a base revision that weaken governance")]
+    Diff {
+        #[arg(long)]
+        base: String,
+    },
 }
 
 pub fn main() -> ExitCode {
@@ -75,105 +145,183 @@ pub fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<u8> {
-    match cli.command {
-        Command::Schema { name } => {
-            let schema =
-                schema::by_name(&name).with_context(|| format!("unknown schema {name}"))?;
-            emit(&serde_json::to_string_pretty(&schema)?)?;
-            Ok(EXIT_ALLOW)
-        }
-        Command::Gate(GateCommand::Evaluate {
-            gate,
-            subject_commit,
-            subject_tree,
-            evidence,
-            format,
-        }) => {
-            let gate: GateSpec = read_json(&gate)?;
-            let subject = parse_subject(subject_commit, subject_tree)?;
-            let evidence = evidence
-                .iter()
-                .map(|p| read_json::<Evidence>(p))
-                .collect::<Result<Vec<_>>>()?;
-            let decision = evaluate(&gate, &subject, &evidence);
-            let rendered = match format {
-                Format::Json => serde_json::to_string_pretty(&decision)?,
-                Format::Human => render_human(&decision),
-            };
-            emit(&rendered)?;
-            Ok(exit_code(decision.verdict))
-        }
-    }
-}
-
-pub const fn exit_code(verdict: Verdict) -> u8 {
-    match verdict {
-        Verdict::Allow => EXIT_ALLOW,
-        Verdict::Block => EXIT_BLOCK,
-        Verdict::RequireVerification => EXIT_REQUIRE_VERIFICATION,
-    }
-}
-
-fn parse_subject(commit: Option<String>, tree: Option<String>) -> Result<Subject> {
-    match (commit, tree) {
-        (Some(sha), None) => {
-            let valid = matches!(sha.len(), 40 | 64)
-                && sha
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
-            if !valid {
-                bail!("--subject-commit must be a full lowercase commit hash");
-            }
-            Ok(Subject::GitCommit { sha })
-        }
-        (None, Some(digest)) => Ok(Subject::WorkingTree {
-            digest: Digest::new(digest)?,
-        }),
-        (Some(_), Some(_)) | (None, None) => {
-            bail!("exactly one of --subject-commit or --subject-tree is required")
-        }
-    }
-}
-
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
-    let text =
-        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
-}
-
-fn emit(text: &str) -> Result<()> {
-    let mut out = std::io::stdout().lock();
-    writeln!(out, "{text}")?;
+fn emit<T: Serialize>(format: Format, value: &T, human: impl FnOnce(&T) -> String) -> Result<()> {
+    let text = match format {
+        Format::Json => serde_json::to_string_pretty(value)? + "\n",
+        Format::Human => human(value),
+    };
+    std::io::stdout().lock().write_all(text.as_bytes())?;
     Ok(())
 }
 
-pub fn render_human(decision: &Decision) -> String {
-    let mut out = String::new();
-    let verdict = match decision.verdict {
-        Verdict::Allow => "ALLOW",
-        Verdict::Block => "BLOCK",
-        Verdict::RequireVerification => "REQUIRE VERIFICATION",
+fn start_dir(cli: &Cli) -> Result<PathBuf> {
+    match &cli.directory {
+        Some(dir) => Ok(dir.clone()),
+        None => std::env::current_dir().context("cannot read current directory"),
+    }
+}
+
+fn run(cli: Cli) -> Result<u8> {
+    let dir = start_dir(&cli)?;
+    let format = cli.format;
+    match cli.command {
+        Command::Init { force } => {
+            let written = maat_engine::init(&dir, force)?;
+            let paths: Vec<String> = written.iter().map(|p| p.display().to_string()).collect();
+            emit(format, &paths, |p| {
+                p.iter().map(|l| ["wrote ", l, "\n"].concat()).collect()
+            })?;
+            Ok(EXIT_OK)
+        }
+        Command::Check { rules } => {
+            let selection = if rules.is_empty() {
+                Selection::All
+            } else {
+                Selection::Rules(
+                    rules
+                        .into_iter()
+                        .map(RuleId::new)
+                        .collect::<Result<_, _>>()?,
+                )
+            };
+            run_check(&dir, &selection, format)
+        }
+        Command::Hook(HookCommand::Run { event }) => {
+            let event = if event == "commit.before" {
+                HookEvent::CommitBefore
+            } else {
+                HookEvent::MergeBefore
+            };
+            run_check(&dir, &Selection::Hook(event), format)
+        }
+        Command::Hook(HookCommand::Install { force }) => {
+            let workspace = Workspace::discover(&dir)?;
+            let path = maat_engine::install_hook(&workspace.root, force)?;
+            emit(format, &path.display().to_string(), |p| {
+                format!("installed {p}\n")
+            })?;
+            Ok(EXIT_OK)
+        }
+        Command::Gate(GateCommand::Evaluate {
+            gate,
+            base,
+            policy_changes_approved,
+            fresh,
+        }) => {
+            let gate = GateId::new(gate)?;
+            run_gate(
+                &dir,
+                &gate,
+                base.as_deref(),
+                policy_changes_approved,
+                fresh,
+                format,
+            )
+        }
+        Command::Policy(command) => run_policy(&dir, command, format),
+        Command::Plugin(PluginCommand::Exec { name: _ }) => run_bundled_plugin(),
+        Command::Schema { name } => {
+            let schema =
+                schema::by_name(&name).with_context(|| format!("unknown schema {name}"))?;
+            emit(Format::Json, &schema, |_| String::new())?;
+            Ok(EXIT_OK)
+        }
+    }
+}
+
+fn run_gate(
+    dir: &Path,
+    gate: &GateId,
+    base: Option<&str>,
+    policy_changes_approved: bool,
+    fresh: bool,
+    format: Format,
+) -> Result<u8> {
+    let workspace = Workspace::discover(dir)?;
+    let today = today();
+    let policy = workspace.load_policy(today)?;
+    let subject = current_subject(&workspace.root)?;
+    let exe = std::env::current_exe().ok();
+    let source = if fresh {
+        EvidenceSource::Fresh {
+            maat_exe: exe.as_deref(),
+        }
+    } else {
+        EvidenceSource::Store
     };
-    let _ = writeln!(out, "gate {}: {verdict}", decision.gate);
-    for result in &decision.results {
-        let status = match &result.status {
-            RequirementStatus::Satisfied { .. } => "satisfied",
-            RequirementStatus::Violated { .. } => "violated",
-            RequirementStatus::Untrusted { .. } => {
-                "untrusted (non-deterministic evidence not accepted)"
-            }
-            RequirementStatus::Inconclusive { .. } => "inconclusive",
-            RequirementStatus::Missing => "missing evidence",
-        };
-        let level = match result.requirement {
-            maat_domain::Requirement::Mandatory => "mandatory",
-            maat_domain::Requirement::Recommended => "recommended",
-        };
-        let _ = writeln!(out, "  {} [{level}]: {status}", result.rule);
+    let request = GateRequest {
+        gate,
+        base,
+        policy_changes_approved,
+        source,
+    };
+    let report = evaluate_gate(&workspace, &policy, &subject, &request, today)?;
+    emit(format, &report, render::gate)?;
+    Ok(exit_for_verdict(report.decision.verdict))
+}
+
+fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> {
+    let workspace = Workspace::discover(dir)?;
+    let today = today();
+    let head = workspace.load_policy(today)?;
+    match command {
+        PolicyCommand::Resolve => {
+            emit(format, &head, render::policy)?;
+            Ok(EXIT_OK)
+        }
+        PolicyCommand::Diff { base } => {
+            let found = base_policy(&workspace, &base, today)?
+                .map_or_else(Vec::new, |b| weakenings(&b, &head));
+            emit(format, &found, |f| render::weakenings(f))?;
+            Ok(if found.is_empty() {
+                EXIT_OK
+            } else {
+                EXIT_REQUIRE_APPROVAL
+            })
+        }
     }
-    for id in &decision.rejected_evidence {
-        let _ = writeln!(out, "  rejected invalid evidence {id}");
+}
+
+fn run_bundled_plugin() -> Result<u8> {
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
+    let request: VerifyRequest = serde_json::from_str(&input).context("invalid VerifyRequest")?;
+    let response = maat_plugin_architecture::verify(&request);
+    std::io::stdout()
+        .lock()
+        .write_all(&serde_json::to_vec(&response)?)?;
+    Ok(EXIT_OK)
+}
+
+fn run_check(dir: &Path, selection: &Selection, format: Format) -> Result<u8> {
+    let workspace = Workspace::discover(dir)?;
+    let policy = workspace.load_policy(today())?;
+    let subject = current_subject(&workspace.root)?;
+    let exe = std::env::current_exe().ok();
+    let report = maat_engine::check(&workspace, &policy, &subject, selection, exe.as_deref())?;
+    emit(format, &report, render::check)?;
+    Ok(exit_for_check(&report))
+}
+
+pub fn exit_for_check(report: &CheckReport) -> u8 {
+    let mandatory: Vec<_> = report.mandatory().collect();
+    if mandatory
+        .iter()
+        .any(|r| r.evidence.outcome == maat_engine::domain::Outcome::Failed)
+    {
+        EXIT_BLOCK
+    } else if mandatory.iter().all(|r| r.evidence.outcome.is_satisfying()) {
+        EXIT_OK
+    } else {
+        EXIT_REQUIRE_VERIFICATION
     }
-    out
+}
+
+pub const fn exit_for_verdict(verdict: Verdict) -> u8 {
+    match verdict {
+        Verdict::Allow => EXIT_OK,
+        Verdict::Block => EXIT_BLOCK,
+        Verdict::RequireVerification => EXIT_REQUIRE_VERIFICATION,
+        Verdict::RequireApproval => EXIT_REQUIRE_APPROVAL,
+    }
 }

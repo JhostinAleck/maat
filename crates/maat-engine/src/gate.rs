@@ -1,0 +1,115 @@
+use maat_domain::{GateId, Subject};
+use maat_policy::{Date, ResolvedPolicy, Weakening, resolve, weakenings};
+use maat_trust::{Decision, evaluate_with_approvals};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use std::path::Path;
+
+use crate::check::{Selection, check};
+use crate::error::EngineError;
+use crate::store::EvidenceStore;
+use crate::subject::git;
+use crate::workspace::{CONFIG_FILE, Workspace, load_layers};
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GateReport {
+    pub decision: Decision,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weakenings: Vec<Weakening>,
+    pub policy_changes_approved: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected_evidence_files: Vec<String>,
+    pub fresh: bool,
+}
+
+#[derive(Debug)]
+pub enum EvidenceSource<'a> {
+    Store,
+    Fresh { maat_exe: Option<&'a Path> },
+}
+
+#[derive(Debug)]
+pub struct GateRequest<'a> {
+    pub gate: &'a GateId,
+    pub base: Option<&'a str>,
+    pub policy_changes_approved: bool,
+    pub source: EvidenceSource<'a>,
+}
+
+pub fn evaluate_gate(
+    workspace: &Workspace,
+    policy: &ResolvedPolicy,
+    subject: &Subject,
+    request: &GateRequest<'_>,
+    today: Date,
+) -> Result<GateReport, EngineError> {
+    let spec = policy
+        .gate_spec(request.gate)
+        .ok_or_else(|| EngineError::UnknownGate(request.gate.to_string()))?;
+    let (evidence, rejected_files) = match request.source {
+        EvidenceSource::Store => {
+            let loaded = EvidenceStore::open(&workspace.root).for_subject(subject)?;
+            (loaded.evidence, loaded.rejected)
+        }
+        EvidenceSource::Fresh { maat_exe } => {
+            let rules = spec.requires.iter().map(|r| r.rule.clone()).collect();
+            let report = check(
+                workspace,
+                policy,
+                subject,
+                &Selection::Rules(rules),
+                maat_exe,
+            )?;
+            (
+                report.results.into_iter().map(|r| r.evidence).collect(),
+                Vec::new(),
+            )
+        }
+    };
+    let found = match request.base {
+        Some(base) => base_policy(workspace, base, today)?
+            .map_or_else(Vec::new, |before| weakenings(&before, policy)),
+        None => Vec::new(),
+    };
+    let reasons = if request.policy_changes_approved {
+        Vec::new()
+    } else {
+        found.iter().map(ToString::to_string).collect()
+    };
+    Ok(GateReport {
+        decision: evaluate_with_approvals(&spec, subject, &evidence, reasons),
+        weakenings: found,
+        policy_changes_approved: request.policy_changes_approved,
+        rejected_evidence_files: rejected_files,
+        fresh: matches!(request.source, EvidenceSource::Fresh { .. }),
+    })
+}
+
+pub fn base_policy(
+    workspace: &Workspace,
+    base: &str,
+    today: Date,
+) -> Result<Option<ResolvedPolicy>, EngineError> {
+    let commit = format!("{base}^{{commit}}");
+    git(
+        &workspace.root,
+        &["rev-parse", "--verify", "--quiet", &commit],
+    )?;
+    let config_at_base = format!("{base}:{CONFIG_FILE}");
+    if git(&workspace.root, &["cat-file", "-e", &config_at_base]).is_err() {
+        return Ok(None);
+    }
+    let root = workspace.root.clone();
+    let layers = load_layers(&|rel| {
+        let object = format!("{base}:{rel}");
+        let bytes = git(&root, &["show", &object])?;
+        String::from_utf8(bytes).map_err(|e| EngineError::Git {
+            args: format!("show {object}"),
+            message: e.to_string(),
+        })
+    })?;
+    resolve(&layers, today)
+        .map(Some)
+        .map_err(EngineError::Policy)
+}

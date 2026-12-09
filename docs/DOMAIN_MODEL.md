@@ -27,13 +27,14 @@ Exactly what was evaluated: `git_commit` (full hash) or `working_tree` (digest o
 
 ## Evidence
 
-The record of evaluating one rule against one subject: rule, policy (id and digest), verifier (plugin, version and engine), subject, input digest, outcome, assurance, scope (paths, features, bounds, assumptions), duration, diagnostics, artifacts and reproduction instructions.
+The record of evaluating one rule against one subject: rule, policy (id and digest), verifier (plugin, version and engine), subject, input digest, outcome, assurance, scope (paths, features, bounds, assumptions), duration, diagnostics, artifacts and reproduction instructions. Its `id` is a hash of its content; the store rejects files whose content does not match.
 
 Invariants the schema cannot express, enforced by `Evidence::validate`:
 
 - `failed` requires at least one `error` diagnostic and a way to reproduce it.
 - `unknown` and `error` require at least one diagnostic explaining why.
 - `passed` cannot carry `error` diagnostics.
+- `passed` and `not_applicable` must declare their `assurance`. When a verifier could not run there is no assurance to report, so the field is optional.
 - `schema_version` must be the supported one.
 
 ## Gate
@@ -48,7 +49,7 @@ A `GateSpec` lists requirements: rule, level (`mandatory` or `recommended`) and 
 4. Otherwise, if there is any evidence, it is `inconclusive`.
 5. If there is none, it is `missing`.
 
-Verdict: `block` if any mandatory rule is `violated`; `allow` if every mandatory rule is `satisfied`; `require_verification` otherwise. Recommended rules are reported but never change the verdict. Invalid evidence is discarded and listed in `rejected_evidence`.
+Verdict, in order of precedence: `block` if any mandatory rule is `violated`; `require_approval` if there are pending approval reasons (policy weakening, see [POLICY_MODEL.md](POLICY_MODEL.md)); `allow` if every mandatory rule is `satisfied`; `require_verification` otherwise. Recommended rules are reported but never change the verdict. Invalid evidence is discarded and listed in `rejected_evidence`.
 
 Properties checked with proptest in `crates/maat-trust/tests/properties.rs`:
 
@@ -58,7 +59,8 @@ Properties checked with proptest in `crates/maat-trust/tests/properties.rs`:
 - Evidence about other subjects is ignored.
 - Recommended rules never change the verdict.
 - Invalid evidence is never cited as the basis of a decision.
+- Pending approvals never allow, and never hide a block.
 
-## Not yet modeled
+## Not modeled yet
 
-`Policy`, `Rule`, `Exception`, `Plugin`, `Hook`, `Feature` and `StateMachine`. See [POLICY_MODEL.md](POLICY_MODEL.md), [PLUGIN_PROTOCOL.md](PLUGIN_PROTOCOL.md) and [ROADMAP.md](ROADMAP.md).
+`Feature` and `StateMachine`. Policies, rules, exceptions, plugins and hooks are described in [POLICY_MODEL.md](POLICY_MODEL.md) and [PLUGIN_PROTOCOL.md](PLUGIN_PROTOCOL.md).

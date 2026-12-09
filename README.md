@@ -6,19 +6,30 @@
 
 MAAT decides whether an operation (commit, merge, release, finishing an agent task) may proceed, based on policies and on evidence with honest semantics: what exactly was verified, how, under which assumptions and with what kind of guarantee. Anything that could not be verified fails closed.
 
-Status: foundations. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: vertical MVP. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Try it
 
 ```bash
-cargo run -p maat-cli -- gate evaluate \
-  --gate crates/maat-cli/tests/fixtures/gate.json \
-  --subject-commit abababababababababababababababababababab \
-  --evidence crates/maat-cli/tests/fixtures/evidence-failed.json
-echo $?   # 10: blocked
+cargo install --path crates/maat-cli --locked
 
-cargo run -p maat-cli -- schema evidence
+cp -R examples/layered-app /tmp/layered-app && cd /tmp/layered-app
+git init -q && git add -A && git commit -qm init
+maat check                  # exit 10: the domain imports infrastructure
+maat check --format json    # the same, structured for agents
+maat gate evaluate merge    # BLOCK
 ```
+
+| Command | Purpose |
+|---|---|
+| `maat init` | Create `.maat/maat.toml` and ignore the evidence store |
+| `maat check [--rule R]` | Run verifications, store evidence, report results |
+| `maat hook run <event>` / `maat hook install` | Run the rules of a hook / install the git pre-commit hook |
+| `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide whether the current code may proceed |
+| `maat policy resolve` / `maat policy diff --base REV` | Show effective rules and their origin / list policy weakening |
+| `maat schema <name>` | Print the JSON Schema of a MAAT document |
+
+Exit codes: `0` allow, `1` MAAT error, `2` usage, `10` block, `11` verification required, `12` approval required.
 
 ## Develop
 
@@ -37,8 +48,8 @@ cd ui && pnpm dev     # run the UI
 - [Architecture](docs/ARCHITECTURE.md)
 - [Domain model](docs/DOMAIN_MODEL.md)
 - [Trust and threat model](docs/TRUST_MODEL.md)
-- [Policy model](docs/POLICY_MODEL.md) (proposal)
-- [Plugin protocol](docs/PLUGIN_PROTOCOL.md) (proposal)
+- [Policy model](docs/POLICY_MODEL.md)
+- [Plugin protocol](docs/PLUGIN_PROTOCOL.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture decision records](docs/adr/)
 

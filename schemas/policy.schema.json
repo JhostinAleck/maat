@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyDocument",
+  "type": "object",
+  "properties": {
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExceptionSpec"
+      }
+    },
+    "extends": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$": {
+          "$ref": "#/$defs/GateDef"
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "commit.before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        },
+        "merge.before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolicyId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plugins": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$": {
+          "$ref": "#/$defs/PluginSpec"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$": {
+          "$ref": "#/$defs/RuleSpec"
+        }
+      }
+    },
+    "version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "$defs": {
+    "Date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "ExceptionSpec": {
+      "type": "object",
+      "properties": {
+        "expires": {
+          "$ref": "#/$defs/Date"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "paths",
+        "reason",
+        "expires"
+      ]
+    },
+    "GateDef": {
+      "type": "object",
+      "properties": {
+        "require": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuleId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "require"
+      ]
+    },
+    "PluginId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "PluginSpec": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "timeout_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ]
+    },
+    "PolicyId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "RuleSpec": {
+      "type": "object",
+      "properties": {
+        "config": true,
+        "locked": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plugin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PluginId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Requirement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -2,44 +2,69 @@
 
 > Spanish version: [es/POLICY_MODEL.md](es/POLICY_MODEL.md)
 
-**Status: proposal, not implemented.** It will become `maat-policy` and a versioned configuration schema.
+**Status: implemented in `maat-policy`.** Format: TOML ([ADR-0010](adr/0010-toml-configuration.md)). Schema: `maat schema policy`.
 
-## Initial scope
+## Files and layers
 
-Three levels, not nine: **organization → repository → path**. Business units, domains, languages and frameworks are expressed as policy packages composed with `extends`, not as fixed engine levels.
+`.maat/maat.toml` is the entry point. It may `extends` other policy files, with paths relative to the file that declares them. Files load depth-first, parents before children, each file once; cycles and paths outside the repository are errors. The repository file is the last layer.
 
-```yaml
-version: 1
-extends:
-  - org/base@sha256:…
-  - architectures/layered@sha256:…
-rules:
-  architecture.layers:
-    requirement: mandatory
-    with:
-      layers: [domain, application, infrastructure]
-paths:
-  "legacy/**":
-    architecture.layers:
-      requirement: recommended
-      exception:
-        reason: "Migration in progress, see ADR-0042"
-        expires: 2027-03-01
+```toml
+version = 1
+id = "organization.base"
+
+[plugins.architecture]
+command = ["maat", "plugin", "exec", "architecture"]
+timeout_ms = 30000
+
+[rules."architecture.layers"]
+plugin = "architecture"
+requirement = "mandatory"
+locked = true
+
+[rules."architecture.layers".config.layers]
+domain = "src/domain/**"
+application = "src/application/**"
+infrastructure = "src/infrastructure/**"
+
+[rules."architecture.layers".config.allow]
+application = ["domain"]
+infrastructure = ["domain", "application"]
+
+[gates.merge]
+require = ["architecture.layers"]
+
+[hooks]
+"commit.before" = ["architecture.layers"]
+```
+
+```toml
+version = 1
+extends = ["policies/organization.toml"]
+
+[[exceptions]]
+rule = "architecture.naming"
+paths = ["src/legacy/**"]
+reason = "Migration in progress, see ADR-0042"
+expires = "2027-03-01"
 ```
 
 ## Resolution
 
-1. `extends` packages load in order, then the repository file; packages are pinned by digest.
-2. For each rule, the effective configuration is computed per path. The most specific path wins; on equal specificity, declaration order.
-3. **Monotonic mandatory rules:** if a higher level marks a rule as `locked`, no lower level can lower it from `mandatory` or disable it. Doing so is not a conflict to resolve: it is a configuration error.
-4. Exceptions require `reason` and `expires`. An expired exception stops applying on its own.
-5. Every effective value keeps its origin (file, line and package), so `maat policy explain` can say why it applies.
+1. A rule is defined the first time it appears; it must end up with a `plugin` and a `requirement`.
+2. Later layers may override `plugin`, `requirement`, `config` (replaced as a whole) and `locked` of an unlocked rule.
+3. **Locked rules:** once a layer sets `locked = true`, any later attempt to change the rule or add an exception to it is an error. Restating identical values is allowed.
+4. **Plugins are immutable:** a later layer cannot redefine a plugin with a different command.
+5. Exceptions require a non-empty `reason` and an `expires` date. Their paths are excluded from the rule. Expired exceptions stop applying and are reported.
+6. Gates and hooks are the union of all layers; a layer cannot remove a requirement added by an earlier one.
+7. Every rule keeps where it was defined and last changed, and a digest of its effective definition that evidence records.
+8. Dangling references (unknown plugin, rule, gate or hook entry) are errors.
 
 ## Weakening detection
 
-Given the effective policy set at the PR base and at its head, MAAT computes whether any rule lost level, lost scope, was disabled or gained an exception. If so, the gate returns `require_approval`. This mitigates threat T1.
+Given the effective policy at a base revision and at the current code, MAAT lists every weakening. Any weakening makes the gate return `require_approval` ([ADR-0011](adr/0011-policy-weakening-requires-approval.md)).
 
-## Open questions
+## Not implemented yet
 
-- Rego (embedded OPA) for complex rules, or only declarative configuration plus plugins?
-- Shared package format: git repository with tag and digest, or OCI?
+- Path-level overrides of a rule's level (exceptions cover the common case).
+- Shared packages pinned by digest outside the repository.
+- Rego (embedded OPA) for complex rules.

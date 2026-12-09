@@ -53,6 +53,10 @@ fn ci() -> Result<()> {
     schemas::run(true)?;
     arch::run()?;
     docs::run()?;
+    cargo(&[
+        "run", "--quiet", "--locked", "-p", "maat-cli", "--", "gate", "evaluate", "merge",
+        "--fresh",
+    ])?;
     pnpm(&["install", "--frozen-lockfile"])?;
     pnpm(&["run", "check"])?;
     println!("ci: ok");

@@ -2,44 +2,69 @@
 
 > Versión en inglés (principal): [../POLICY_MODEL.md](../POLICY_MODEL.md)
 
-**Estado: propuesta, no implementada.** Se convertirá en `maat-policy` y un esquema de configuración versionado.
+**Estado: implementado en `maat-policy`.** Formato: TOML ([ADR-0010](adr/0010-toml-configuration.md)). Esquema: `maat schema policy`.
 
-## Alcance inicial
+## Archivos y capas
 
-Tres niveles, no nueve: **organización → repositorio → ruta**. Las unidades de negocio, dominios, lenguajes y frameworks se expresan como paquetes de políticas compuestos con `extends`, no como niveles fijos del motor.
+`.maat/maat.toml` es el punto de entrada. Puede usar `extends` para heredar otros archivos de políticas, con rutas relativas al archivo que los declara. Los archivos se cargan en profundidad, los padres antes que los hijos, cada archivo una sola vez; los ciclos y las rutas fuera del repositorio son errores. El archivo del repositorio es la última capa.
 
-```yaml
-version: 1
-extends:
-  - org/base@sha256:…
-  - architectures/layered@sha256:…
-rules:
-  architecture.layers:
-    requirement: mandatory
-    with:
-      layers: [domain, application, infrastructure]
-paths:
-  "legacy/**":
-    architecture.layers:
-      requirement: recommended
-      exception:
-        reason: "Migración en curso, ver ADR-0042"
-        expires: 2027-03-01
+```toml
+version = 1
+id = "organization.base"
+
+[plugins.architecture]
+command = ["maat", "plugin", "exec", "architecture"]
+timeout_ms = 30000
+
+[rules."architecture.layers"]
+plugin = "architecture"
+requirement = "mandatory"
+locked = true
+
+[rules."architecture.layers".config.layers]
+domain = "src/domain/**"
+application = "src/application/**"
+infrastructure = "src/infrastructure/**"
+
+[rules."architecture.layers".config.allow]
+application = ["domain"]
+infrastructure = ["domain", "application"]
+
+[gates.merge]
+require = ["architecture.layers"]
+
+[hooks]
+"commit.before" = ["architecture.layers"]
+```
+
+```toml
+version = 1
+extends = ["policies/organization.toml"]
+
+[[exceptions]]
+rule = "architecture.naming"
+paths = ["src/legacy/**"]
+reason = "Migración en curso, ver ADR-0042"
+expires = "2027-03-01"
 ```
 
 ## Resolución
 
-1. Los paquetes de `extends` se cargan en orden, luego el archivo del repositorio; los paquetes se fijan por digest.
-2. Para cada regla se calcula la configuración efectiva por ruta. Gana la ruta más específica; ante igual especificidad, el orden de declaración.
-3. **Reglas obligatorias monótonas:** si un nivel superior marca una regla como `locked`, ningún nivel inferior puede bajarla de `mandatory` ni desactivarla. Hacerlo no es un conflicto por resolver: es un error de configuración.
-4. Las excepciones requieren `reason` y `expires`. Una excepción vencida deja de aplicarse por sí sola.
-5. Cada valor efectivo conserva su origen (archivo, línea y paquete), de modo que `maat policy explain` pueda decir por qué aplica.
+1. Una regla se define la primera vez que aparece; debe terminar con un `plugin` y un `requirement`.
+2. Las capas posteriores pueden sobrescribir `plugin`, `requirement`, `config` (reemplazada como un todo) y `locked` de una regla no bloqueada.
+3. **Reglas bloqueadas:** una vez que una capa establece `locked = true`, cualquier intento posterior de modificar la regla o agregarle una excepción es un error. Repetir valores idénticos está permitido.
+4. **Los plugins son inmutables:** una capa posterior no puede redefinir un plugin con un comando distinto.
+5. Las excepciones requieren un `reason` no vacío y una fecha `expires`. Sus rutas se excluyen de la regla. Las excepciones vencidas dejan de aplicarse y se reportan.
+6. Los gates y los hooks son la unión de todas las capas; una capa no puede eliminar un requisito agregado por una anterior.
+7. Cada regla conserva dónde se definió y dónde se cambió por última vez, y un digest de su definición efectiva que la evidencia registra.
+8. Las referencias colgantes (plugin, regla, gate o entrada de hook desconocidos) son errores.
 
 ## Detección de debilitamiento
 
-Dado el conjunto de políticas efectivas en la base de un PR y en su cabeza, MAAT calcula si alguna regla perdió nivel, perdió alcance, fue desactivada o ganó una excepción. Si es así, el gate devuelve `require_approval`. Esto mitiga la amenaza T1.
+Dadas la política efectiva en una revisión base y en el código actual, MAAT lista cada debilitamiento. Cualquier debilitamiento hace que el gate devuelva `require_approval` ([ADR-0011](adr/0011-policy-weakening-requires-approval.md)).
 
-## Preguntas abiertas
+## Aún no implementado
 
-- ¿Rego (OPA embebido) para reglas complejas, o solo configuración declarativa más plugins?
-- Formato de paquete compartido: ¿repositorio git con etiqueta y digest, o OCI?
+- Sobrescrituras a nivel de ruta del nivel de una regla (las excepciones cubren el caso común).
+- Paquetes compartidos fijados por digest fuera del repositorio.
+- Rego (OPA embebido) para reglas complejas.

@@ -2,7 +2,7 @@
 
 > Versión en inglés (principal): [../ARCHITECTURE.md](../ARCHITECTURE.md)
 
-Un monolito modular: un único binario `maat` (Rust) con la UI (TypeScript) embebida, y plugins como procesos externos.
+Un monolito modular: un único binario `maat` (Rust) que incluye los plugins propios y, más adelante, la UI (TypeScript). Los plugins se ejecutan como subprocesos que hablan un protocolo JSON versionado.
 
 ## Separación central
 
@@ -10,24 +10,24 @@ Cada concepto vive en su propio lugar y nunca se mezcla con los demás:
 
 | Concepto | Dónde |
 |---|---|
-| Definición de reglas | políticas (`maat-policy`, pendiente) |
-| Mecanismo de ejecución | plugins (`maat-plugin`, pendiente) |
+| Definición de reglas | archivos de políticas, resueltos por `maat-policy` |
+| Mecanismo de ejecución | plugins, ejecutados por el host en `maat-engine` |
 | Resultado de la evaluación | `Outcome` en `maat-domain` |
-| Evidencia generada | `Evidence` en `maat-domain`, almacén en `maat-evidence` (pendiente) |
+| Evidencia generada | `Evidence` en `maat-domain`, construida y almacenada por `maat-engine` |
 | Decisión de permitir/bloquear | `maat-trust` |
 
 ## Crates
 
 ```text
-maat-domain    tipos puros: identificadores, Outcome, Assurance, Evidence, Diagnostic
-maat-trust     evaluación de gates; pura y fail-closed
-maat-policy    carga y resolución de políticas           (pendiente)
-maat-plugin    protocolo de plugins por subproceso y host (pendiente)
-maat-evidence  almacén de evidencia, exportación SARIF    (pendiente)
-maat-engine    orquestación de hooks y verificaciones     (pendiente)
-maat-cli       el binario `maat`
-xtask          automatización de este repositorio
-ui             aplicación web (Vite + React + TypeScript)
+maat-domain               tipos puros: identificadores, Outcome, Assurance, Evidence, Diagnostic
+maat-trust                evaluación de gates; pura y fail-closed
+maat-policy               documentos de políticas TOML, resolución por capas, detección de debilitamiento; pura
+maat-protocol             mensajes del protocolo de plugins (VerifyRequest, VerifyResponse)
+maat-plugin-architecture  límites de importación entre capas para JS/TS, usando oxc
+maat-engine               carga del workspace, sujeto git, host de plugins, almacén de evidencia, check y gate
+maat-cli                  el binario `maat`
+xtask                     automatización de este repositorio
+ui                        aplicación web (Vite + React + TypeScript)
 ```
 
 ## Reglas de dependencia
@@ -35,35 +35,46 @@ ui             aplicación web (Vite + React + TypeScript)
 Se verifican en cada ejecución de `cargo xtask arch` a partir de `cargo metadata`. Un crate nuevo o una dependencia nueva no declarada en `xtask/src/arch.rs` rompe CI.
 
 ```text
-maat-cli ──► maat-trust ──► maat-domain
-   └──────────────────────────► maat-domain
+maat-cli ──► maat-engine ──► maat-policy ──► maat-trust ──► maat-domain
+   │              ├────────► maat-protocol ─────────────────► maat-domain
+   └──► maat-plugin-architecture ──► maat-protocol
 ```
 
-- `maat-domain` solo puede depender de `serde`, `schemars` y `thiserror`: sin I/O, sin reloj, sin procesos.
-- `maat-trust` es puro: misma entrada, misma decisión.
-- Una vez que existan, `maat-engine` será el único crate que combine políticas, plugins, evidencia y gates, y la CLI dependerá solo de él y del dominio.
+- `maat-domain`, `maat-trust` y `maat-policy` son puros: sin E/S, sin reloj, sin procesos. El motor les pasa la fecha y los archivos.
+- `maat-engine` es el único crate que toca el sistema de archivos, git y los subprocesos.
+- La CLI depende del motor (que reexporta los crates de dominio, políticas, protocolo y confianza) y del plugin incluido.
+
+## Flujo de un check
+
+1. `Workspace::discover` encuentra `.maat/maat.toml` y carga cada archivo que este `extends`.
+2. `maat-policy` resuelve las capas en reglas efectivas con su origen.
+3. `current_subject` identifica exactamente qué se está verificando: el commit cuando el árbol está limpio; de lo contrario, un digest del árbol de trabajo.
+4. Para cada regla seleccionada, el host ejecuta el plugin con un `VerifyRequest`.
+5. El motor convierte el `VerifyResponse` en `Evidence`, agregando el digest de la política, el sujeto y los tiempos, y la almacena en `.maat/evidence/`.
+6. Un gate evalúa la evidencia almacenada o, con `--fresh`, ejecuta los checks por sí mismo, y compara las políticas con una revisión base cuando se indica `--base`.
 
 ## Contratos públicos
 
-Los documentos que cruzan fronteras (evidencia, gate, decisión y, más adelante, el protocolo de plugins y la configuración) son contratos versionados:
+Los documentos que cruzan fronteras son contratos versionados: evidencia, gate, decisión, política, mensajes de plugins, reporte de check y reporte de gate.
 
 1. Se definen como tipos de Rust.
 2. `cargo xtask schemas` genera JSON Schema en `schemas/`.
-3. `pnpm types` genera tipos de TypeScript en `ui/src/generated/`.
+3. `pnpm types` genera los tipos de TypeScript en `ui/src/generated/`.
 4. CI falla si alguno de los dos está desactualizado.
 
-El núcleo y la UI no pueden divergir, y un cambio de contrato siempre aparece en el diff.
-
-## Protecciones contra regresiones
+## Guardas contra regresiones
 
 `cargo xtask ci` es el único punto de entrada, idéntico en local y en CI (Linux, macOS y Windows):
 
 1. `cargo fmt --check`
-2. `cargo clippy -D warnings` con lints estrictos: sin `unwrap`, `panic` ni `unsafe`, y sin brazos comodín al hacer match sobre enums.
-3. `cargo test`: pruebas unitarias, basadas en propiedades (proptest), de snapshots (insta) y de extremo a extremo de la CLI.
-4. Divergencia de esquemas.
-5. Reglas de arquitectura.
-6. Paridad de documentación entre inglés y español.
-7. UI: divergencia de tipos generados, Prettier, ESLint con información de tipos, `tsc`, Vitest y build.
+2. `cargo clippy -D warnings` con lints estrictos: sin `unwrap`, `panic` ni `unsafe`, y sin ramas comodín al hacer match de enums.
+3. `cargo test`: pruebas unitarias, basadas en propiedades (proptest), de snapshots (insta), de plugins y de CLI de extremo a extremo.
+4. Deriva de esquemas.
+5. Reglas de arquitectura entre crates.
+6. Paridad de la documentación entre inglés y español.
+7. MAAT gobernándose a sí mismo: `maat gate evaluate merge --fresh` contra `.maat/maat.toml`, que hace cumplir las capas en la UI.
+8. UI: deriva de tipos generados, Prettier, ESLint con información de tipos, `tsc`, Vitest y build.
+
+En los pull requests, CI también ejecuta el gate con `--base` para exigir aprobación ante un debilitamiento de políticas.
 
 Toolchains fijadas: Rust en `rust-toolchain.toml`, Node y pnpm en `ui/package.json`, GitHub Actions por SHA.

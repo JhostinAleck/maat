@@ -3,6 +3,12 @@
   "title": "Decision",
   "type": "object",
   "properties": {
+    "approval_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "gate": {
       "$ref": "#/$defs/GateId"
     },
@@ -212,6 +218,7 @@
       "enum": [
         "allow",
         "block",
+        "require_approval",
         "require_verification"
       ]
     }

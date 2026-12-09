@@ -13,8 +13,8 @@ name = "maat"
 path = "src/main.rs"
 
 [dependencies]
-maat-domain.workspace = true
-maat-trust.workspace = true
+maat-engine.workspace = true
+maat-plugin-architecture.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
@@ -23,6 +23,7 @@ clap.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

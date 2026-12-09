@@ -25,6 +25,7 @@ pub struct GateRequirement {
 pub enum Verdict {
     Allow,
     Block,
+    RequireApproval,
     RequireVerification,
 }
 
@@ -68,6 +69,8 @@ pub struct Decision {
     pub results: Vec<RequirementResult>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub rejected_evidence: BTreeSet<Digest>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approval_reasons: Vec<String>,
 }
 
 struct Effective {
@@ -106,7 +109,9 @@ fn status_for(relevant: &[&Evidence], accept_non_deterministic: bool) -> Require
         return RequirementStatus::Violated { evidence: violated };
     }
     let satisfied = ids(&|e| {
-        e.outcome.is_satisfying() && (accept_non_deterministic || e.assurance.is_deterministic())
+        e.outcome.is_satisfying()
+            && e.assurance
+                .is_some_and(|a| accept_non_deterministic || a.is_deterministic())
     });
     if !satisfied.is_empty() {
         return RequirementStatus::Satisfied {
@@ -129,6 +134,15 @@ fn status_for(relevant: &[&Evidence], accept_non_deterministic: bool) -> Require
 }
 
 pub fn evaluate(gate: &GateSpec, subject: &Subject, evidence: &[Evidence]) -> Decision {
+    evaluate_with_approvals(gate, subject, evidence, Vec::new())
+}
+
+pub fn evaluate_with_approvals(
+    gate: &GateSpec,
+    subject: &Subject,
+    evidence: &[Evidence],
+    approval_reasons: Vec<String>,
+) -> Decision {
     let (valid, rejected): (Vec<&Evidence>, Vec<&Evidence>) =
         evidence.iter().partition(|e| e.validate().is_ok());
 
@@ -157,6 +171,8 @@ pub fn evaluate(gate: &GateSpec, subject: &Subject, evidence: &[Evidence]) -> De
         .any(|r| matches!(r.status, RequirementStatus::Violated { .. }))
     {
         Verdict::Block
+    } else if !approval_reasons.is_empty() {
+        Verdict::RequireApproval
     } else if mandatory.clone().all(|r| r.status.is_satisfied()) {
         Verdict::Allow
     } else {
@@ -169,5 +185,6 @@ pub fn evaluate(gate: &GateSpec, subject: &Subject, evidence: &[Evidence]) -> De
         verdict,
         results,
         rejected_evidence: rejected.into_iter().map(|e| e.id.clone()).collect(),
+        approval_reasons,
     }
 }

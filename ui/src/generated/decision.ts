@@ -36,9 +36,10 @@ export type Subject =
       digest: Digest;
       kind: "working_tree";
     };
-export type Verdict = "allow" | "block" | "require_verification";
+export type Verdict = "allow" | "block" | "require_approval" | "require_verification";
 
 export interface Decision {
+  approval_reasons?: string[];
   gate: GateId;
   rejected_evidence?: Digest[];
   results: RequirementResult[];

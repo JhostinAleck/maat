@@ -25,7 +25,7 @@ export type PluginId = string;
 
 export interface Evidence {
   artifacts?: Artifact[];
-  assurance: Assurance;
+  assurance?: Assurance | null;
   diagnostics?: Diagnostic[];
   duration_ms: number;
   id: Digest;

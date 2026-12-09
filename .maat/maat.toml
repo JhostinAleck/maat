@@ -1,0 +1,32 @@
+version = 1
+id = "maat.self"
+
+[plugins.architecture]
+command = ["maat", "plugin", "exec", "architecture"]
+timeout_ms = 60000
+
+[rules."architecture.ui-layers"]
+plugin = "architecture"
+requirement = "mandatory"
+locked = true
+
+[rules."architecture.ui-layers".config.layers]
+contracts = "ui/src/generated/**"
+i18n = "ui/src/i18n/**"
+views = "ui/src/gate/**"
+shell = ["ui/src/App.tsx", "ui/src/main.tsx"]
+
+[rules."architecture.ui-layers".config.allow]
+i18n = ["contracts"]
+views = ["contracts", "i18n"]
+shell = ["contracts", "i18n", "views"]
+
+[rules."architecture.ui-layers".config.deny_packages]
+contracts = ["react", "react-dom"]
+
+[gates.merge]
+require = ["architecture.ui-layers"]
+
+[hooks]
+"commit.before" = ["architecture.ui-layers"]
+"merge.before" = ["architecture.ui-layers"]

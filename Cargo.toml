@@ -17,6 +17,7 @@ maat-cli = { path = "crates/maat-cli" }
 maat-protocol = { path = "crates/maat-protocol" }
 maat-policy = { path = "crates/maat-policy" }
 maat-engine = { path = "crates/maat-engine" }
+maat-plugin-architecture = { path = "crates/maat-plugin-architecture" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

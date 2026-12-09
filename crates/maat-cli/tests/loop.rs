@@ -1,0 +1,288 @@
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Repo {
+    dir: tempfile::TempDir,
+}
+
+fn example() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/layered-app")
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            if entry.file_name() != "evidence" {
+                copy_dir(&entry.path(), &target);
+            }
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+impl Repo {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&example(), dir.path());
+        let repo = Self { dir };
+        repo.git(&["init", "-q", "-b", "main"]);
+        repo.commit("init");
+        repo
+    }
+
+    fn root(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn git(&self, args: &[&str]) {
+        let status = Command::new("git")
+            .args([
+                "-c",
+                "user.name=maat",
+                "-c",
+                "user.email=maat@example.com",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(self.root())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    fn commit(&self, message: &str) {
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "-m", message]);
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        std::fs::write(self.root().join(rel), text).unwrap();
+    }
+
+    fn maat(&self, args: &[&str]) -> (i32, String, String) {
+        let out = Command::new(env!("CARGO_BIN_EXE_maat"))
+            .args(args)
+            .current_dir(self.root())
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    }
+
+    fn json(&self, args: &[&str]) -> (i32, serde_json::Value) {
+        let mut full = args.to_vec();
+        full.extend(["--format", "json"]);
+        let (code, out, err) = self.maat(&full);
+        let value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{e}: {out} {err}"));
+        (code, value)
+    }
+}
+
+const FIXED_DOMAIN: &str = "export interface Order {\n  id: string;\n  total: number;\n}\n\nexport interface OrderRepository {\n  save(order: Order): void;\n}\n\nexport function confirm(order: Order): Order {\n  return order;\n}\n";
+const FIXED_APPLICATION: &str = "import { confirm, type Order, type OrderRepository } from \"../domain/order\";\n\nexport function placeOrder(orders: OrderRepository, order: Order): Order {\n  orders.save(order);\n  return confirm(order);\n}\n";
+const FIXED_INFRASTRUCTURE: &str = "import type { Order, OrderRepository } from \"../domain/order\";\n\nconst saved: Order[] = [];\n\nexport const orderRepository: OrderRepository = {\n  save(order) {\n    saved.push(order);\n  },\n};\n";
+
+fn fix(repo: &Repo) {
+    repo.write("src/domain/order.ts", FIXED_DOMAIN);
+    repo.write("src/application/place-order.ts", FIXED_APPLICATION);
+    repo.write(
+        "src/infrastructure/order-repository.ts",
+        FIXED_INFRASTRUCTURE,
+    );
+}
+
+#[test]
+fn violation_blocks_then_fix_allows() {
+    let repo = Repo::new();
+
+    let (code, out, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 11, "no evidence yet: {out}");
+
+    let (code, report) = repo.json(&["check"]);
+    assert_eq!(code, 10);
+    let result = &report["results"][0];
+    assert_eq!(result["evidence"]["outcome"], "failed");
+    assert_eq!(
+        result["defined_by"]["source"],
+        ".maat/policies/organization.toml"
+    );
+    let diagnostic = &result["evidence"]["diagnostics"][0];
+    assert_eq!(diagnostic["location"]["path"], "src/domain/order.ts");
+    assert_eq!(diagnostic["location"]["start"]["line"], 1);
+    assert!(
+        diagnostic["help"]
+            .as_str()
+            .unwrap()
+            .contains("may depend on")
+    );
+    assert_eq!(
+        result["evidence"]["reproduce"]["command"],
+        serde_json::json!(["maat", "check", "--rule", "architecture.layers"])
+    );
+
+    let (code, gate) = repo.json(&["gate", "evaluate", "merge"]);
+    assert_eq!(
+        (code, gate["decision"]["verdict"].as_str()),
+        (10, Some("block"))
+    );
+
+    fix(&repo);
+    let (code, _, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(
+        code, 11,
+        "evidence for the old commit must not count for the fixed working tree"
+    );
+
+    let (code, out, _) = repo.maat(&["check"]);
+    assert_eq!(code, 0, "{out}");
+    let (code, out, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 0, "{out}");
+
+    repo.commit("fix layering");
+    let (code, _, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 11, "a new commit needs its own evidence");
+    let (code, _, _) = repo.maat(&["hook", "run", "merge.before"]);
+    assert_eq!(code, 0);
+    let (code, gate) = repo.json(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 0);
+    assert_eq!(gate["decision"]["subject"]["kind"], "git_commit");
+}
+
+#[test]
+fn repository_cannot_lower_a_locked_rule() {
+    let repo = Repo::new();
+    repo.write(
+        ".maat/maat.toml",
+        "version = 1\nextends = [\"policies/organization.toml\"]\n\n[rules.\"architecture.layers\"]\nrequirement = \"recommended\"\n",
+    );
+    let (code, _, err) = repo.maat(&["check"]);
+    assert_eq!(code, 1);
+    assert!(
+        err.contains("is locked by .maat/policies/organization.toml"),
+        "{err}"
+    );
+}
+
+#[test]
+fn weakening_the_organization_policy_requires_approval() {
+    let repo = Repo::new();
+    fix(&repo);
+    repo.commit("fix");
+    repo.git(&["checkout", "-q", "-b", "agent"]);
+    let policy =
+        std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
+    repo.write(
+        ".maat/policies/organization.toml",
+        &policy.replace("require = [\"architecture.layers\"]", "require = []"),
+    );
+    repo.commit("relax gate");
+
+    let (code, out, _) = repo.maat(&["policy", "diff", "--base", "main"]);
+    assert_eq!(code, 12);
+    assert!(
+        out.contains("gate `merge` no longer requires `architecture.layers`"),
+        "{out}"
+    );
+
+    let (code, gate) = repo.json(&["gate", "evaluate", "merge", "--base", "main"]);
+    assert_eq!(
+        (code, gate["decision"]["verdict"].as_str()),
+        (12, Some("require_approval"))
+    );
+
+    let (code, _, _) = repo.maat(&[
+        "gate",
+        "evaluate",
+        "merge",
+        "--base",
+        "main",
+        "--policy-changes-approved",
+    ]);
+    assert_eq!(code, 0);
+}
+
+#[test]
+fn a_broken_plugin_never_passes() {
+    let repo = Repo::new();
+    fix(&repo);
+    let policy =
+        std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
+    repo.write(
+        ".maat/policies/organization.toml",
+        &policy.replace(
+            "command = [\"maat\", \"plugin\", \"exec\", \"architecture\"]",
+            "command = [\"definitely-not-a-real-plugin\"]",
+        ),
+    );
+    let (code, report) = repo.json(&["check"]);
+    assert_eq!(code, 11);
+    assert_eq!(report["results"][0]["evidence"]["outcome"], "error");
+    let (code, _, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 11);
+}
+
+#[test]
+fn forged_evidence_is_rejected_and_fresh_gates_ignore_the_store() {
+    let repo = Repo::new();
+    let (_, report) = repo.json(&["check"]);
+    let stored = repo
+        .root()
+        .join(report["results"][0]["stored_at"].as_str().unwrap());
+    let mut forged: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&stored).unwrap()).unwrap();
+    std::fs::remove_file(&stored).unwrap();
+    forged["outcome"] = serde_json::json!("passed");
+    forged["diagnostics"] = serde_json::json!([]);
+    repo.write(".maat/evidence/forged.json", &forged.to_string());
+
+    let (code, gate) = repo.json(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 11, "{gate}");
+    assert!(
+        gate["rejected_evidence_files"][0]
+            .as_str()
+            .unwrap()
+            .contains("does not match its id")
+    );
+
+    let (code, gate) = repo.json(&["gate", "evaluate", "merge", "--fresh"]);
+    assert_eq!((code, gate["fresh"].as_bool()), (10, Some(true)), "{gate}");
+}
+
+#[test]
+fn init_creates_a_working_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    let status = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let maat = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_maat"))
+            .args(args)
+            .current_dir(dir.path())
+            .output()
+            .unwrap()
+    };
+    assert!(maat(&["init"]).status.success());
+    assert_eq!(maat(&["init"]).status.code(), Some(1));
+    let ignore = std::fs::read_to_string(dir.path().join(".gitignore")).unwrap();
+    assert!(ignore.contains("/.maat/evidence/"));
+    let out = maat(&["check"]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}

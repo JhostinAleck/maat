@@ -6,19 +6,30 @@
 
 MAAT decide si una operación (commit, merge, release, cierre de una tarea de agente) puede continuar, con base en políticas y en evidencia con semántica honesta: qué se verificó exactamente, cómo, bajo qué supuestos y con qué tipo de garantía. Todo lo que no pudo verificarse falla de forma cerrada (fail closed).
 
-Estado: fundamentos. Ver [docs/es/ROADMAP.md](docs/es/ROADMAP.md).
+Estado: MVP vertical. Ver [docs/es/ROADMAP.md](docs/es/ROADMAP.md).
 
 ## Pruébalo
 
 ```bash
-cargo run -p maat-cli -- gate evaluate \
-  --gate crates/maat-cli/tests/fixtures/gate.json \
-  --subject-commit abababababababababababababababababababab \
-  --evidence crates/maat-cli/tests/fixtures/evidence-failed.json
-echo $?   # 10: blocked
+cargo install --path crates/maat-cli --locked
 
-cargo run -p maat-cli -- schema evidence
+cp -R examples/layered-app /tmp/layered-app && cd /tmp/layered-app
+git init -q && git add -A && git commit -qm init
+maat check                  # exit 10: el dominio importa infraestructura
+maat check --format json    # lo mismo, estructurado para agentes
+maat gate evaluate merge    # BLOCK
 ```
+
+| Comando | Propósito |
+|---|---|
+| `maat init` | Crea `.maat/maat.toml` e ignora el almacén de evidencia |
+| `maat check [--rule R]` | Ejecuta verificaciones, almacena evidencia y reporta resultados |
+| `maat hook run <event>` / `maat hook install` | Ejecuta las reglas de un hook / instala el hook pre-commit de git |
+| `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide si el código actual puede continuar |
+| `maat policy resolve` / `maat policy diff --base REV` | Muestra las reglas efectivas y su origen / lista los debilitamientos de políticas |
+| `maat schema <name>` | Imprime el JSON Schema de un documento de MAAT |
+
+Códigos de salida: `0` allow, `1` error de MAAT, `2` uso, `10` block, `11` se requiere verificación, `12` se requiere aprobación.
 
 ## Desarrollo
 
@@ -37,8 +48,8 @@ cd ui && pnpm dev     # ejecuta la UI
 - [Arquitectura](docs/es/ARCHITECTURE.md)
 - [Modelo de dominio](docs/es/DOMAIN_MODEL.md)
 - [Modelo de confianza y amenazas](docs/es/TRUST_MODEL.md)
-- [Modelo de políticas](docs/es/POLICY_MODEL.md) (propuesta)
-- [Protocolo de plugins](docs/es/PLUGIN_PROTOCOL.md) (propuesta)
+- [Modelo de políticas](docs/es/POLICY_MODEL.md)
+- [Protocolo de plugins](docs/es/PLUGIN_PROTOCOL.md)
 - [Hoja de ruta](docs/es/ROADMAP.md)
 - [Registros de decisiones de arquitectura](docs/es/adr/)
 

@@ -603,11 +603,12 @@ dependencies = [
  "anyhow",
  "clap",
  "insta",
- "maat-domain",
- "maat-trust",
+ "maat-engine",
+ "maat-plugin-architecture",
  "schemars",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -619,6 +620,22 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "maat-engine"
+version = "0.1.0"
+dependencies = [
+ "maat-domain",
+ "maat-policy",
+ "maat-protocol",
+ "maat-trust",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "thiserror",
 ]
 

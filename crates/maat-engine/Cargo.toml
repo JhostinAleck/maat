@@ -1,0 +1,26 @@
+[package]
+name = "maat-engine"
+description = "MAAT engine: workspace loading, plugin execution, evidence store and gate evaluation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+maat-domain.workspace = true
+maat-trust.workspace = true
+maat-policy.workspace = true
+maat-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

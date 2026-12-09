@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GateReport",
+  "type": "object",
+  "properties": {
+    "decision": {
+      "$ref": "#/$defs/Decision"
+    },
+    "fresh": {
+      "type": "boolean"
+    },
+    "policy_changes_approved": {
+      "type": "boolean"
+    },
+    "rejected_evidence_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weakenings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Weakening"
+      }
+    }
+  },
+  "required": [
+    "decision",
+    "policy_changes_approved",
+    "fresh"
+  ],
+  "$defs": {
+    "Decision": {
+      "type": "object",
+      "properties": {
+        "approval_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gate": {
+          "$ref": "#/$defs/GateId"
+        },
+        "rejected_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Digest"
+          },
+          "uniqueItems": true
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementResult"
+          }
+        },
+        "subject": {
+          "$ref": "#/$defs/Subject"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "gate",
+        "subject",
+        "verdict",
+        "results"
+      ]
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+:[0-9a-f]+$"
+    },
+    "GateId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "HookEvent": {
+      "type": "string",
+      "enum": [
+        "commit.before",
+        "merge.before"
+      ]
+    },
+    "PluginId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RequirementResult": {
+      "type": "object",
+      "properties": {
+        "accept_non_deterministic": {
+          "type": "boolean"
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "satisfied"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "violated"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "untrusted"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Digest"
+              },
+              "uniqueItems": true
+            },
+            "status": {
+              "type": "string",
+              "const": "inconclusive"
+            }
+          },
+          "required": [
+            "status",
+            "evidence"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "missing"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        }
+      ],
+      "required": [
+        "rule",
+        "requirement",
+        "accept_non_deterministic"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Subject": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "git_commit"
+            },
+            "sha": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sha"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "kind": {
+              "type": "string",
+              "const": "working_tree"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "digest"
+          ]
+        }
+      ]
+    },
+    "Verdict": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "block",
+        "require_approval",
+        "require_verification"
+      ]
+    },
+    "Weakening": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Requirement"
+            },
+            "kind": {
+              "type": "string",
+              "const": "requirement_lowered"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            },
+            "to": {
+              "$ref": "#/$defs/Requirement"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_unlocked"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/PluginId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "rule_plugin_changed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            },
+            "to": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_config_changed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "exception_added"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "paths",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "plugin_changed"
+            },
+            "plugin": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "plugin"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "plugin_removed"
+            },
+            "plugin": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "plugin"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/GateId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate_removed"
+            }
+          },
+          "required": [
+            "kind",
+            "gate"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/GateId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate_requirement_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "gate",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/HookEvent"
+            },
+            "kind": {
+              "type": "string",
+              "const": "hook_rule_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "event",
+            "rule"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,178 @@
+use std::fmt::Write as _;
+
+use maat_engine::domain::{Diagnostic, Outcome, Requirement, Severity};
+use maat_engine::policy::{ResolvedPolicy, Weakening};
+use maat_engine::trust::{RequirementStatus, Verdict};
+use maat_engine::{CheckReport, GateReport};
+
+const fn outcome_label(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Passed => "PASS",
+        Outcome::Failed => "FAIL",
+        Outcome::Skipped => "SKIP",
+        Outcome::Unknown => "UNKNOWN",
+        Outcome::Error => "ERROR",
+        Outcome::NotApplicable => "N/A",
+    }
+}
+
+const fn requirement_label(requirement: Requirement) -> &'static str {
+    match requirement {
+        Requirement::Mandatory => "mandatory",
+        Requirement::Recommended => "recommended",
+    }
+}
+
+const fn severity_label(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Note => "note",
+        Severity::Warning => "warning",
+        Severity::Error => "error",
+    }
+}
+
+pub const fn verdict_label(verdict: Verdict) -> &'static str {
+    match verdict {
+        Verdict::Allow => "ALLOW",
+        Verdict::Block => "BLOCK",
+        Verdict::RequireApproval => "REQUIRE APPROVAL",
+        Verdict::RequireVerification => "REQUIRE VERIFICATION",
+    }
+}
+
+fn diagnostic(out: &mut String, d: &Diagnostic) {
+    let place = d
+        .location
+        .as_ref()
+        .map_or_else(String::new, |l| match l.start {
+            Some(p) => format!("{}:{}:{}: ", l.path, p.line, p.column),
+            None => format!("{}: ", l.path),
+        });
+    let _ = writeln!(
+        out,
+        "    {place}{}: {}",
+        severity_label(d.severity),
+        d.message
+    );
+    if let Some(help) = &d.help {
+        let _ = writeln!(out, "      help: {help}");
+    }
+}
+
+pub fn check(report: &CheckReport) -> String {
+    let mut out = String::new();
+    if report.results.is_empty() {
+        out.push_str("no rules selected\n");
+    }
+    for r in &report.results {
+        let e = &r.evidence;
+        let _ = writeln!(
+            out,
+            "{} {} [{}] ({} {}, {} ms)",
+            outcome_label(e.outcome),
+            e.rule,
+            requirement_label(r.requirement),
+            e.verifier.plugin,
+            e.verifier.version,
+            e.duration_ms
+        );
+        for d in &e.diagnostics {
+            diagnostic(&mut out, d);
+        }
+        if !e.outcome.is_satisfying() {
+            let _ = writeln!(out, "    defined in {}", r.defined_by.source);
+            if r.last_changed_by.source != r.defined_by.source {
+                let _ = writeln!(out, "    last changed in {}", r.last_changed_by.source);
+            }
+            if let Some(rep) = &e.reproduce {
+                let _ = writeln!(out, "    reproduce: {}", rep.command.join(" "));
+            }
+            let _ = writeln!(out, "    evidence: {}", r.stored_at);
+        }
+    }
+    out
+}
+
+pub fn gate(report: &GateReport) -> String {
+    let mut out = String::new();
+    let d = &report.decision;
+    let _ = writeln!(out, "gate {}: {}", d.gate, verdict_label(d.verdict));
+    for r in &d.results {
+        let status = match &r.status {
+            RequirementStatus::Satisfied { .. } => "satisfied",
+            RequirementStatus::Violated { .. } => "violated",
+            RequirementStatus::Untrusted { .. } => {
+                "untrusted (non-deterministic evidence not accepted)"
+            }
+            RequirementStatus::Inconclusive { .. } => "inconclusive",
+            RequirementStatus::Missing => "missing evidence (run `maat check`)",
+        };
+        let _ = writeln!(
+            out,
+            "  {} [{}]: {status}",
+            r.rule,
+            requirement_label(r.requirement)
+        );
+    }
+    for w in &report.weakenings {
+        let _ = writeln!(out, "  policy change needs approval: {w}");
+    }
+    if report.policy_changes_approved && !report.weakenings.is_empty() {
+        let _ = writeln!(out, "  policy changes were approved");
+    }
+    for id in &d.rejected_evidence {
+        let _ = writeln!(out, "  rejected invalid evidence {id}");
+    }
+    for reason in &report.rejected_evidence_files {
+        let _ = writeln!(out, "  rejected evidence file {reason}");
+    }
+    out
+}
+
+pub fn policy(policy: &ResolvedPolicy) -> String {
+    let mut out = String::new();
+    for rule in policy.rules.values() {
+        let lock = if rule.locked { ", locked" } else { "" };
+        let _ = writeln!(
+            out,
+            "{} [{}{lock}] plugin {} — defined in {}, last changed in {}",
+            rule.id,
+            requirement_label(rule.requirement),
+            rule.plugin,
+            rule.defined_by.source,
+            rule.last_changed_by.source
+        );
+        for e in &rule.exceptions {
+            let _ = writeln!(
+                out,
+                "  exception {} until {}: {}",
+                e.paths.join(", "),
+                e.expires,
+                e.reason
+            );
+        }
+        for e in &rule.expired_exceptions {
+            let _ = writeln!(
+                out,
+                "  expired exception {} ({}), no longer applies",
+                e.paths.join(", "),
+                e.expires
+            );
+        }
+    }
+    for (gate, rules) in &policy.gates {
+        let names: Vec<String> = rules.iter().map(ToString::to_string).collect();
+        let _ = writeln!(out, "gate {gate}: {}", names.join(", "));
+    }
+    out
+}
+
+pub fn weakenings(found: &[Weakening]) -> String {
+    if found.is_empty() {
+        return "no policy weakening\n".into();
+    }
+    found.iter().fold(String::new(), |mut out, w| {
+        let _ = writeln!(out, "{w}");
+        out
+    })
+}

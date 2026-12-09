@@ -23,15 +23,15 @@ When can we trust that an operation (commit, merge, release, closing an agent ta
 
 | # | Threat | Mitigation |
 |---|---|---|
-| T1 | The agent weakens or deletes a mandatory policy to pass the gate | Mandatory policies come from digest-pinned packages outside the agent's reach; changes that relax a policy require human approval (CODEOWNERS on `.maat/` plus semantic weakening detection). *Pending: MVP.* |
+| T1 | The agent weakens or deletes a mandatory policy to pass the gate | Locked rules cannot be changed by later layers; plugin definitions are immutable; CI compares policies with the base branch and any weakening returns `require_approval` until a trusted reviewer applies the `maat:policy-approved` label. **Implemented and tested** ([ADR-0011](adr/0011-policy-weakening-requires-approval.md)). Pending: digest-pinned packages outside the repository. |
 | T2 | The agent edits tests or the verifier so they pass | Evidence records the digest of inputs and policy; changes to protected tests and verifier configuration require review. *Pending.* |
 | T3 | The agent skips local hooks | The mandatory gate runs in CI as a required branch check. |
 | T4 | Evidence from another commit is reused | `evaluate` only considers evidence whose `subject` matches exactly. **Implemented and tested.** |
-| T5 | Malformed or hand-crafted evidence | Structural (schema) and invariant (`validate`) checks; invalid evidence is discarded. **Implemented.** Later: signed evidence (in-toto/attestations) produced by CI. |
+| T5 | Malformed or hand-crafted evidence | Structural and invariant checks discard invalid evidence; the store rejects files whose content does not match their id; CI gates use `--fresh` and ignore the store. **Implemented and tested** ([ADR-0013](adr/0013-fresh-gates-in-ci.md)). Later: signed evidence produced by CI. |
 | T6 | A verifier does not run and is read as a pass | `skipped`, `unknown`, `error` and missing evidence never satisfy a mandatory requirement. **Implemented and tested.** |
 | T7 | An LLM opinion is presented as proof | Explicit `Assurance`; gates reject non-deterministic evidence unless the requirement accepts it. **Implemented and tested.** |
 | T8 | A flaky verifier is retried until it passes | A `failed` on a subject blocks even if a later `passed` exists for the same subject. **Implemented and tested.** |
-| T9 | A malicious plugin reads secrets or the network | Explicitly trusted plugins only in the first version; later, declared permissions, a secret-free environment and isolation (WASM or OS sandbox). *Pending.* |
+| T9 | A malicious plugin reads secrets or the network | Plugins are explicitly trusted; the host clears the environment to an allowlist, enforces timeouts and caps output; `maat` commands run the current binary, not one found on `PATH`. **Partial** ([ADR-0012](adr/0012-bundled-plugins.md)). Pending: file system and network isolation. |
 | T10 | MAAT's own supply chain | Pinned toolchains, `Cargo.lock` and `pnpm-lock.yaml` enforced with `--locked`/`--frozen-lockfile`, GitHub Actions pinned by SHA. Pending: `cargo-deny` and reproducible builds. |
 
 ## Accepted residual risks for now

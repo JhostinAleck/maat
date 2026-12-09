@@ -4,7 +4,9 @@ mod common;
 
 use common::{commit, evidence, rule};
 use maat_domain::{Assurance, Evidence, GateId, Outcome, Requirement};
-use maat_trust::{GateRequirement, GateSpec, RequirementStatus, Verdict, evaluate};
+use maat_trust::{
+    GateRequirement, GateSpec, RequirementStatus, Verdict, evaluate, evaluate_with_approvals,
+};
 use proptest::prelude::*;
 
 const RULES: [&str; 3] = ["arch.layers", "arch.cycles", "contracts.api"];
@@ -99,7 +101,7 @@ proptest! {
                     && e.subject == subject
                     && e.validate().is_ok()
                     && e.outcome.is_satisfying()
-                    && (!strict || e.assurance.is_deterministic())));
+                    && e.assurance.is_some_and(|a| !strict || a.is_deterministic())));
                 prop_assert!(!ev.iter().any(|e| e.rule == req.rule
                     && e.subject == subject
                     && e.validate().is_ok()
@@ -145,6 +147,19 @@ proptest! {
             requires: gate.requires.iter().filter(|r| mandatory_rules.contains(&r.rule)).cloned().collect(),
         };
         prop_assert_eq!(evaluate(&gate, &subject, &ev).verdict, evaluate(&only_mandatory, &subject, &ev).verdict);
+    }
+
+    #[test]
+    fn pending_approvals_never_allow(gate in gate(), ev in evidence_set(), reasons in prop::collection::vec("[a-z]{1,8}", 1..3)) {
+        let subject = commit(0);
+        let plain = evaluate(&gate, &subject, &ev);
+        let approved = evaluate_with_approvals(&gate, &subject, &ev, reasons);
+        prop_assert_ne!(approved.verdict, Verdict::Allow);
+        if plain.verdict == Verdict::Block {
+            prop_assert_eq!(approved.verdict, Verdict::Block);
+        } else {
+            prop_assert_eq!(approved.verdict, Verdict::RequireApproval);
+        }
     }
 
     #[test]

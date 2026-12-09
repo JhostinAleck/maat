@@ -53,6 +53,45 @@ pub enum Weakening {
     },
 }
 
+impl std::fmt::Display for Weakening {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::RuleRemoved { rule } => write!(f, "rule `{rule}` was removed"),
+            Self::RequirementLowered { rule, from, to } => {
+                write!(f, "rule `{rule}` was lowered from {from:?} to {to:?}")
+            }
+            Self::RuleUnlocked { rule } => write!(f, "rule `{rule}` was unlocked"),
+            Self::RulePluginChanged { rule, from, to } => {
+                write!(
+                    f,
+                    "rule `{rule}` now runs plugin `{to}` instead of `{from}`"
+                )
+            }
+            Self::RuleConfigChanged { rule } => write!(f, "configuration of rule `{rule}` changed"),
+            Self::ExceptionAdded {
+                rule,
+                paths,
+                reason,
+            } => {
+                write!(
+                    f,
+                    "new exception for `{rule}` on {} ({reason})",
+                    paths.join(", ")
+                )
+            }
+            Self::PluginChanged { plugin } => write!(f, "plugin `{plugin}` definition changed"),
+            Self::PluginRemoved { plugin } => write!(f, "plugin `{plugin}` was removed"),
+            Self::GateRemoved { gate } => write!(f, "gate `{gate}` was removed"),
+            Self::GateRequirementRemoved { gate, rule } => {
+                write!(f, "gate `{gate}` no longer requires `{rule}`")
+            }
+            Self::HookRuleRemoved { event, rule } => {
+                write!(f, "hook `{}` no longer runs `{rule}`", event.as_str())
+            }
+        }
+    }
+}
+
 pub fn weakenings(base: &ResolvedPolicy, head: &ResolvedPolicy) -> Vec<Weakening> {
     let mut found = BTreeSet::new();
 
