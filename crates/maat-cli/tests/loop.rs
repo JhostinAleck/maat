@@ -647,9 +647,17 @@ fn the_outer_loop_dispatches_escalates_and_closes_only_when_fixed() {
     assert_eq!(report["changes"]["fixed"].as_array().unwrap().len(), 1);
     let (_, findings) = repo.json(&["findings", "--status", "fixed"]);
     assert_eq!(findings[0]["status"], "fixed");
+    let sent = lines("dispatched.jsonl");
+    assert_eq!(
+        sent.len(),
+        3,
+        "the dispatcher is told once that the finding was resolved"
+    );
+    assert_eq!(sent[2]["action"]["action"], "resolved");
+    repo.json(&["routine", "run", "nightly", "--dispatch"]);
     assert_eq!(
         lines("dispatched.jsonl").len(),
-        2,
+        3,
         "fixed findings are never dispatched again"
     );
 }

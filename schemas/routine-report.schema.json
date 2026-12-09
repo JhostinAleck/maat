@@ -83,6 +83,22 @@
             "fingerprint",
             "reason"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "resolved"
+            },
+            "fingerprint": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "fingerprint"
+          ]
         }
       ]
     },

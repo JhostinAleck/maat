@@ -43,12 +43,15 @@ function describe(task) {
 
 const task = JSON.parse(readFileSync(0, "utf8"));
 const escalated = task.action.action === "escalate";
+const resolved = task.action.action === "resolved";
 const fingerprint = task.finding.fingerprint;
 mkdirSync(home, { recursive: true });
 const state = load();
 const existing = state[fingerprint];
 
-if (!existing) {
+if (resolved) {
+  if (existing) gesso(["log", `MAAT ya no reproduce el hallazgo ${fingerprint}: resuelto. Puedes cerrar esta misión.`], existing);
+} else if (!existing) {
   const title = `MAAT: ${task.finding.rule} falla (${fingerprint})`;
   const labels = escalated ? "maat,hallazgo,escalado" : "maat,hallazgo";
   const out = gesso(["nueva", title, project, "--desc", describe(task), "--prioridad", escalated ? "3" : "2", "--etiquetas", labels]);

@@ -30,7 +30,7 @@ const task = (action, attempts = 0) => ({
   branch: "maat/fix-abc",
   verify: ["maat", "gate", "evaluate", "merge", "--fresh"],
   instructions: ["Fix the code, not the policy"],
-  finding: { fingerprint: "abc", routine: "nightly", rule: "fuzz.properties", summary: "x = 3 breaks it", occurrences: 1, first_seen_ms: 0, attempts: Array(attempts).fill({}), diagnostics: [{ message: "x = 3 breaks it" }] },
+  finding: { fingerprint: action.fingerprint, routine: "nightly", rule: "fuzz.properties", summary: "x = 3 breaks it", occurrences: 1, first_seen_ms: 0, attempts: Array(attempts).fill({}), diagnostics: [{ message: "x = 3 breaks it" }] },
 });
 
 function run(env, payload) {
@@ -46,7 +46,12 @@ test("one mission per finding, later attempts log to it, escalation is recorded"
   run(env, task({ action: "dispatch", fingerprint: "abc" }));
   run(env, task({ action: "dispatch", fingerprint: "abc" }, 1));
   run(env, task({ action: "escalate", fingerprint: "abc", reason: "still failing after 2 remediation attempts" }, 2));
-  const [create, again, escalate] = calls(dir);
+  run(env, task({ action: "resolved", fingerprint: "abc" }, 2));
+  run(env, task({ action: "resolved", fingerprint: "never-dispatched" }, 0));
+  const [create, again, escalate, resolved, ...rest] = calls(dir);
+  assert.deepEqual([resolved.args[0], resolved.mission], ["log", "M-777"]);
+  assert.match(resolved.args[1], /resuelto/);
+  assert.equal(rest.length, 0, "no mission is created for a finding that was never dispatched");
   assert.equal(create.args[0], "nueva");
   assert.equal(create.args[2], "homelab");
   assert.match(create.args[1], /fuzz\.properties falla \(abc\)/);

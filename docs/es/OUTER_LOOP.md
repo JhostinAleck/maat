@@ -55,7 +55,7 @@ Un agente de launchd lo ejecuta una vez al día con prioridad baja (`ProcessType
 
 ### Gesso
 
-`scripts/routines/gesso-dispatch.mjs` convierte las tareas en misiones de Gesso: una misión por hallazgo, creada en el primer despacho; los intentos siguientes y el escalamiento se registran en esa misma misión mediante `GESSO_MISSION`. Siempre ejecuta `gesso` desde su propio directorio y sin `GESSO_SESSION`, porque de lo contrario Gesso asocia las llamadas de la CLI a cualquier sesión de agente activa cuyo directorio coincida.
+`scripts/routines/gesso-dispatch.mjs` convierte las tareas en misiones de Gesso: una misión por hallazgo, creada en el primer despacho; los intentos siguientes, el escalamiento y la resolución se registran en esa misma misión mediante `GESSO_MISSION`. Cuando una ejecución deja de reproducir un hallazgo ya despachado, el comando de despacho recibe una única tarea `resolved`. Siempre ejecuta `gesso` desde su propio directorio y sin `GESSO_SESSION`, porque de lo contrario Gesso asocia las llamadas de la CLI a cualquier sesión de agente activa cuyo directorio coincida.
 
 ### En GitHub Actions
 

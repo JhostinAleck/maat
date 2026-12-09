@@ -155,19 +155,30 @@ pub fn run_routine(
     let gate = verify_gate(policy);
     let mut actions = Vec::new();
     if options.dispatch {
-        for action in plan(&ledger, routine, budget, now_ms) {
+        let resolved = changes
+            .fixed
+            .iter()
+            .filter(|fp| {
+                ledger
+                    .findings
+                    .get(*fp)
+                    .is_some_and(|f| !f.attempts.is_empty())
+            })
+            .map(|fp| Action::Resolved {
+                fingerprint: fp.clone(),
+            });
+        let planned: Vec<Action> = resolved
+            .chain(plan(&ledger, routine, budget, now_ms))
+            .collect();
+        for action in planned {
             let command = match &action {
-                Action::Dispatch { .. } => &spec.dispatch,
+                Action::Dispatch { .. } | Action::Resolved { .. } => &spec.dispatch,
                 Action::Escalate { .. } => &spec.escalate,
             };
-            if command.is_empty() && matches!(action, Action::Dispatch { .. }) {
+            if command.is_empty() && !matches!(action, Action::Escalate { .. }) {
                 continue;
             }
-            let fingerprint = match &action {
-                Action::Dispatch { fingerprint } | Action::Escalate { fingerprint, .. } => {
-                    fingerprint.clone()
-                }
-            };
+            let fingerprint = action.fingerprint().to_owned();
             let Some(finding) = ledger.findings.get(&fingerprint).cloned() else {
                 continue;
             };

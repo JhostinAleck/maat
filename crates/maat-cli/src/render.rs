@@ -427,6 +427,9 @@ pub fn routine(report: &RoutineReport) -> String {
                 fingerprint,
                 reason,
             } => format!("escalated {fingerprint}: {reason}"),
+            maat_engine::routines::Action::Resolved { fingerprint } => {
+                format!("resolved {fingerprint}")
+            }
         };
         let result = if a.ok {
             String::new()

@@ -55,7 +55,7 @@ A launchd agent runs it once a day at a low priority (`ProcessType` `Background`
 
 ### Gesso
 
-`scripts/routines/gesso-dispatch.mjs` turns tasks into Gesso missions: one mission per finding, created on the first dispatch; later attempts and escalation are logged to that same mission through `GESSO_MISSION`. It always runs `gesso` from its own directory with no `GESSO_SESSION`, because Gesso otherwise attaches CLI calls to any live agent session whose directory matches.
+`scripts/routines/gesso-dispatch.mjs` turns tasks into Gesso missions: one mission per finding, created on the first dispatch; later attempts, escalation and resolution are logged to that same mission through `GESSO_MISSION`. When a run no longer reproduces a dispatched finding, the dispatch command receives a `resolved` task once. It always runs `gesso` from its own directory with no `GESSO_SESSION`, because Gesso otherwise attaches CLI calls to any live agent session whose directory matches.
 
 ### On GitHub Actions
 

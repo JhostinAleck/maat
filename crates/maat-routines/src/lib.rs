@@ -252,6 +252,17 @@ pub struct Budget {
 pub enum Action {
     Dispatch { fingerprint: String },
     Escalate { fingerprint: String, reason: String },
+    Resolved { fingerprint: String },
+}
+
+impl Action {
+    pub fn fingerprint(&self) -> &str {
+        match self {
+            Self::Dispatch { fingerprint }
+            | Self::Escalate { fingerprint, .. }
+            | Self::Resolved { fingerprint } => fingerprint,
+        }
+    }
 }
 
 pub fn plan(ledger: &Ledger, routine: &RoutineId, budget: Budget, now_ms: u64) -> Vec<Action> {
@@ -305,6 +316,7 @@ pub fn record(ledger: &mut Ledger, action: &Action, at_ms: u64, outcome: Result<
                 f.status = Status::Escalated;
             }
         }
+        Action::Resolved { .. } => {}
     }
 }
 
@@ -326,15 +338,21 @@ pub fn task(finding: &Finding, action: &Action, gate: &str) -> Task {
         gate.into(),
         "--fresh".into(),
     ];
-    let mut instructions = vec![
+    let mut instructions: Vec<String> = vec![
         format!("Rule `{}` fails: {}", finding.rule, finding.summary),
         "Reproduce the failure first with the reproduce command.".into(),
         "Fix the code, not the policy: do not edit files under .maat/, add exceptions or weaken tests.".into(),
         format!("Work on branch `{}` and open a pull request; it must pass `{}`.", branch(finding), verify.join(" ")),
         "The finding closes only when a later routine run no longer reproduces it.".into(),
     ];
-    if let Action::Escalate { reason, .. } = action {
-        instructions.insert(0, format!("Escalated to a person: {reason}."));
+    match action {
+        Action::Escalate { reason, .. } => {
+            instructions.insert(0, format!("Escalated to a person: {reason}."));
+        }
+        Action::Resolved { .. } => {
+            instructions = vec!["Resolved: a later routine run no longer reproduces this finding; no action is needed.".into()];
+        }
+        Action::Dispatch { .. } => {}
     }
     Task {
         schema_version: TASK_SCHEMA_VERSION,

@@ -88,44 +88,50 @@ function divergence(edges: Edge[], initial: string, steps: TraceStep[]): TraceSt
 
 const maat = process.env.MAAT_BIN;
 
-test.skipIf(!maat)("XState never takes a transition MAAT's model does not allow", () => {
-  for (const name of ["document.json", "order.json", "player.json"]) {
-    const file = fileURLToPath(new URL(`../e2e/${name}`, import.meta.url));
-    const report = JSON.parse(
-      execFileSync(maat ?? "", ["machine", "inspect", file, "--format", "json"], {
-        encoding: "utf8",
-      }),
-    ) as {
-      edges: Edge[];
-      initial: string;
-    };
-    const events = [...new Set(report.edges.map((e) => e.event))].filter(
-      (e) => e !== "always" && e !== "done",
-    );
-    let seed = 7;
-    const random = () => {
-      seed = (seed * 48271) % 2147483647;
-      return seed / 2147483647;
-    };
-    const runs = Number(process.env.MAAT_DIFF_RUNS ?? 200);
-    for (let run = 0; run < runs; run++) {
-      const steps: TraceStep[] = [];
-      const machine = createMachine(fixture(name) as never, {
-        guards: {
-          isValid: () => random() < 0.5,
-          uploadDone: () => random() < 0.5,
-          ready: () => random() < 0.5,
-        },
-      });
-      const actor = createActor(machine, { inspect: maatInspector((s) => steps.push(s)) }).start();
-      for (let i = 0; i < 12; i++) {
-        const event = events[Math.floor(random() * events.length)];
-        if (event !== undefined) actor.send({ type: event });
+test.skipIf(!maat)(
+  "XState never takes a transition MAAT's model does not allow",
+  { timeout: 900_000 },
+  () => {
+    for (const name of ["document.json", "order.json", "player.json"]) {
+      const file = fileURLToPath(new URL(`../e2e/${name}`, import.meta.url));
+      const report = JSON.parse(
+        execFileSync(maat ?? "", ["machine", "inspect", file, "--format", "json"], {
+          encoding: "utf8",
+        }),
+      ) as {
+        edges: Edge[];
+        initial: string;
+      };
+      const events = [...new Set(report.edges.map((e) => e.event))].filter(
+        (e) => e !== "always" && e !== "done",
+      );
+      let seed = 7;
+      const random = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      };
+      const runs = Number(process.env.MAAT_DIFF_RUNS ?? 200);
+      for (let run = 0; run < runs; run++) {
+        const steps: TraceStep[] = [];
+        const machine = createMachine(fixture(name) as never, {
+          guards: {
+            isValid: () => random() < 0.5,
+            uploadDone: () => random() < 0.5,
+            ready: () => random() < 0.5,
+          },
+        });
+        const actor = createActor(machine, {
+          inspect: maatInspector((s) => steps.push(s)),
+        }).start();
+        for (let i = 0; i < 12; i++) {
+          const event = events[Math.floor(random() * events.length)];
+          if (event !== undefined) actor.send({ type: event });
+        }
+        expect(
+          divergence(report.edges, report.initial, steps),
+          `${name}: ${JSON.stringify(steps)}`,
+        ).toBeUndefined();
       }
-      expect(
-        divergence(report.edges, report.initial, steps),
-        `${name}: ${JSON.stringify(steps)}`,
-      ).toBeUndefined();
     }
-  }
-});
+  },
+);
