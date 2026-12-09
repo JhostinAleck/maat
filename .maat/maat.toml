@@ -5,6 +5,14 @@ id = "maat.self"
 command = ["maat", "plugin", "exec", "architecture"]
 timeout_ms = 60000
 
+[plugins.features]
+command = ["maat", "plugin", "exec", "features"]
+
+[rules."features.anchors"]
+plugin = "features"
+requirement = "mandatory"
+locked = true
+
 [rules."architecture.ui-layers"]
 plugin = "architecture"
 requirement = "mandatory"
@@ -25,8 +33,8 @@ shell = ["contracts", "i18n", "views"]
 contracts = ["react", "react-dom"]
 
 [gates.merge]
-require = ["architecture.ui-layers"]
+require = ["architecture.ui-layers", "features.anchors"]
 
 [hooks]
-"commit.before" = ["architecture.ui-layers"]
-"merge.before" = ["architecture.ui-layers"]
+"commit.before" = ["architecture.ui-layers", "features.anchors"]
+"merge.before" = ["architecture.ui-layers", "features.anchors"]

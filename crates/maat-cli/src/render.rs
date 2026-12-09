@@ -1,9 +1,10 @@
 use std::fmt::Write as _;
 
 use maat_engine::domain::{Diagnostic, Outcome, Requirement, Severity};
+use maat_engine::feature::FeatureStatus;
 use maat_engine::policy::{ResolvedPolicy, Weakening};
 use maat_engine::trust::{RequirementStatus, Verdict};
-use maat_engine::{CheckReport, Explanation, GateReport};
+use maat_engine::{CheckReport, Explanation, FeatureMapReport, FeatureReport, GateReport};
 
 const fn outcome_label(outcome: Outcome) -> &'static str {
     match outcome {
@@ -245,6 +246,75 @@ pub fn explanation(e: &Explanation) -> String {
                 rule.id
             );
         }
+    }
+    out
+}
+
+const fn status_label(status: FeatureStatus) -> &'static str {
+    match status {
+        FeatureStatus::Broken => "BROKEN",
+        FeatureStatus::Failing => "FAILING",
+        FeatureStatus::Verified => "VERIFIED",
+        FeatureStatus::Unverified => "UNVERIFIED",
+    }
+}
+
+pub fn feature_map(report: &FeatureMapReport) -> String {
+    let mut out = String::new();
+    if report.features.is_empty() {
+        out.push_str("no features declared in .maat/features\n");
+    }
+    for f in &report.features {
+        let owner = f.feature.owner.as_deref().unwrap_or("-");
+        let _ = writeln!(
+            out,
+            "{:<11} {:<28} {:<16} {}",
+            status_label(f.status),
+            f.feature.id,
+            owner,
+            f.feature.title
+        );
+    }
+    for d in &report.problems {
+        diagnostic(&mut out, d);
+    }
+    out
+}
+
+pub fn feature(f: &FeatureReport) -> String {
+    let mut out = String::new();
+    let feature = &f.feature;
+    let _ = writeln!(
+        out,
+        "{} — {} [{}]",
+        feature.id,
+        feature.title,
+        status_label(f.status)
+    );
+    if let Some(description) = &feature.description {
+        let _ = writeln!(out, "  {description}");
+    }
+    let _ = writeln!(out, "  defined in {}", f.path);
+    if let Some(owner) = &feature.owner {
+        let _ = writeln!(out, "  owner: {owner}");
+    }
+    if let Some(risk) = feature.risk {
+        let _ = writeln!(out, "  risk: {risk:?}");
+    }
+    if !feature.depends_on.is_empty() {
+        let deps: Vec<String> = feature.depends_on.iter().map(ToString::to_string).collect();
+        let _ = writeln!(out, "  depends on: {}", deps.join(", "));
+    }
+    for r in &f.rules {
+        let result = match (r.defined, r.outcome) {
+            (false, _) => "not defined by the policy",
+            (true, None) => "no evidence for this code (run `maat check`)",
+            (true, Some(o)) => outcome_label(o),
+        };
+        let _ = writeln!(out, "  rule {}: {result}", r.rule);
+    }
+    for d in &f.problems {
+        diagnostic(&mut out, d);
     }
     out
 }

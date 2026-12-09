@@ -23,6 +23,7 @@ maat-domain               tipos puros: identificadores, Outcome, Assurance, Evid
 maat-trust                evaluación de gates; pura y fail-closed
 maat-policy               documentos de políticas TOML, resolución por capas, detección de debilitamiento; pura
 maat-protocol             mensajes del protocolo de plugins (VerifyRequest, VerifyResponse)
+maat-features             mapa de features: documentos, anclas verificables, estado y el plugin features
 maat-plugin-architecture  límites de importación entre capas para JS/TS, usando oxc
 maat-engine               carga del workspace, sujeto git, host de plugins, almacén de evidencia, check y gate
 maat-cli                  el binario `maat`

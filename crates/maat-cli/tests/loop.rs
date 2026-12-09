@@ -183,7 +183,10 @@ fn weakening_the_organization_policy_requires_approval() {
         std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
     repo.write(
         ".maat/policies/organization.toml",
-        &policy.replace("require = [\"architecture.layers\"]", "require = []"),
+        &policy.replace(
+            "require = [\"architecture.layers\", \"features.anchors\"]",
+            "require = [\"features.anchors\"]",
+        ),
     );
     repo.commit("relax gate");
 
@@ -207,6 +210,7 @@ fn weakening_the_organization_policy_requires_approval() {
         "--base",
         "main",
         "--policy-changes-approved",
+        "--fresh",
     ]);
     assert_eq!(code, 0);
 }
@@ -355,4 +359,48 @@ fn explain_tells_an_agent_why_a_rule_applies() {
     let (code, _, err) = repo.maat(&["explain", "no.such-rule"]);
     assert_eq!(code, 1);
     assert!(err.contains("unknown rule"), "{err}");
+}
+
+fn feature_status(repo: &Repo) -> String {
+    let (code, map) = repo.json(&["feature", "list"]);
+    assert_eq!(code, 0, "{map}");
+    map["features"][0]["status"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn feature_status_follows_anchors_and_evidence() {
+    let repo = Repo::new();
+    assert_eq!(feature_status(&repo), "unverified");
+
+    let (code, _, _) = repo.maat(&["check"]);
+    assert_eq!(code, 10);
+    assert_eq!(feature_status(&repo), "failing");
+
+    fix(&repo);
+    let (code, out, _) = repo.maat(&["check"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(feature_status(&repo), "verified");
+
+    let (code, feature) = repo.json(&["feature", "inspect", "orders.place"]);
+    assert_eq!(code, 0);
+    assert_eq!(feature["feature"]["owner"], "team-orders");
+    assert_eq!(feature["rules"][0]["outcome"], "passed");
+
+    std::fs::remove_file(repo.root().join("tests/place-order.test.ts")).unwrap();
+    assert_eq!(feature_status(&repo), "broken");
+    let (code, report) = repo.json(&["check"]);
+    assert_eq!(code, 10);
+    let features = report["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["evidence"]["rule"] == "features.anchors")
+        .unwrap();
+    assert_eq!(features["evidence"]["outcome"], "failed");
+    let (code, out, _) = repo.maat(&["gate", "evaluate", "merge"]);
+    assert_eq!(code, 10, "{out}");
+
+    let (code, _, err) = repo.maat(&["feature", "inspect", "no.such-feature"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("unknown feature"), "{err}");
 }

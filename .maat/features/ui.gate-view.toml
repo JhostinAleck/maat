@@ -1,0 +1,13 @@
+version = 1
+id = "ui.gate-view"
+title = "Show a gate decision to a person"
+description = "Renders the verdict and every requirement in English or Spanish."
+owner = "maat-ui"
+risk = "low"
+actors = ["developer"]
+depends_on = ["gate.evaluate"]
+rules = ["architecture.ui-layers"]
+
+[anchors]
+files = ["ui/src/gate/GateDecision.tsx", "ui/src/i18n/messages.ts"]
+tests = ["ui/src/gate/GateDecision.test.tsx"]

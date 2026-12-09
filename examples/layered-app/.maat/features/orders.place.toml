@@ -1,0 +1,13 @@
+version = 1
+id = "orders.place"
+title = "Place an order"
+description = "A customer confirms an order and it is persisted."
+owner = "team-orders"
+risk = "high"
+actors = ["customer"]
+rules = ["architecture.layers"]
+
+[anchors]
+files = ["src/domain/order.ts", "src/application/place-order.ts"]
+tests = ["tests/place-order.test.ts"]
+contains = [{ path = "src/application/place-order.ts", text = "export function placeOrder" }]

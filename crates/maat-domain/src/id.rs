@@ -65,7 +65,7 @@ macro_rules! identifier {
 
         impl fmt::Display for $name {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str(&self.0)
+                f.pad(&self.0)
             }
         }
 
@@ -100,6 +100,11 @@ impl PolicyId {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_respects_width() {
+        assert_eq!(format!("{:<6}|", RuleId::new("a.b").unwrap()), "a.b   |");
+    }
 
     #[test]
     fn repository_policy_id_is_valid() {

@@ -30,10 +30,10 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 12. `maat check --format sarif` emite SARIF 2.1.0, validado en las pruebas contra el esquema oficial de OASIS.
 13. `maat explain <rule>` le dice a un agente de dónde viene una regla, dónde aplica y su último resultado.
 
-## 2. Mapa de features y UI
+## 2. Mapa de features y UI (en curso)
 
-- `.maat/features/*.toml` con anclas verificables: rutas, archivos, máquinas y pruebas etiquetadas.
-- Anclas faltantes → `failed`; features sin evidencia reciente → `unknown`.
+- Hecho: `.maat/features/*.toml` con anclas verificables (archivos, pruebas, texto, máquinas, dependencias y reglas), el plugin `features`, `maat feature list` y `maat feature inspect`, y el mapa de features del propio MAAT. Ver [FEATURE_MAP.md](FEATURE_MAP.md).
+- Siguiente: un plugin `tests` que ejecute comandos de prueba y registre evidencia `tested`, para que las features puedan quedar `verified` a partir de sus propias pruebas.
 - `maat ui`: servidor local con la UI embebida (mapa de features, detalle y estado de gates).
 - Servidor MCP para agentes.
 

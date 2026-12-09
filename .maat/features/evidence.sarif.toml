@@ -1,0 +1,13 @@
+version = 1
+id = "evidence.sarif"
+title = "Export results as SARIF"
+description = "Emits SARIF 2.1.0 for code scanning tools, validated against the official schema."
+owner = "maat-core"
+risk = "medium"
+actors = ["ci"]
+depends_on = ["gate.evaluate"]
+
+[anchors]
+files = ["crates/maat-engine/src/sarif.rs"]
+tests = ["crates/maat-cli/tests/fixtures/sarif-schema-2.1.0.json"]
+contains = [{ path = "crates/maat-cli/tests/loop.rs", text = "fn sarif_output_conforms_to_the_official_schema" }]

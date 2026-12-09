@@ -1,0 +1,13 @@
+version = 1
+id = "gate.evaluate"
+title = "Decide whether an operation may proceed"
+description = "Turns requirements and evidence into allow, block, require approval or require verification, failing closed."
+owner = "maat-core"
+risk = "critical"
+actors = ["agent", "ci", "developer"]
+depends_on = ["policy.resolve"]
+
+[anchors]
+files = ["crates/maat-trust/src/lib.rs", "crates/maat-engine/src/gate.rs"]
+tests = ["crates/maat-trust/tests/properties.rs"]
+contains = [{ path = "crates/maat-trust/src/lib.rs", text = "pub fn evaluate_with_approvals" }]

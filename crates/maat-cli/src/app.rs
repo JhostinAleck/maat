@@ -65,6 +65,8 @@ enum Command {
         about = "Explain a rule: where it comes from, where it applies and its latest result"
     )]
     Explain { rule: String },
+    #[command(subcommand, about = "Navigate the feature map")]
+    Feature(FeatureCommand),
     #[command(subcommand, about = "Run or install hooks")]
     Hook(HookCommand),
     #[command(subcommand, about = "Evaluate trust gates")]
@@ -81,12 +83,20 @@ enum Command {
 }
 
 #[derive(Debug, Subcommand)]
+enum FeatureCommand {
+    #[command(about = "List features with their verification status")]
+    List,
+    #[command(about = "Show a feature: anchors, rules, evidence and problems")]
+    Inspect { id: String },
+}
+
+#[derive(Debug, Subcommand)]
 enum PluginCommand {
     #[command(
         about = "Run a bundled plugin: reads a VerifyRequest on stdin, writes a VerifyResponse"
     )]
     Exec {
-        #[arg(value_parser = ["architecture"])]
+        #[arg(value_parser = ["architecture", "features"])]
         name: String,
     },
 }
@@ -236,7 +246,8 @@ fn run(cli: Cli) -> Result<u8> {
             emit(format, &explanation, render::explanation)?;
             Ok(EXIT_OK)
         }
-        Command::Plugin(PluginCommand::Exec { name: _ }) => run_bundled_plugin(),
+        Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
+        Command::Feature(command) => run_feature(&dir, command, format),
         Command::Schema { name } => {
             let schema =
                 schema::by_name(&name).with_context(|| format!("unknown schema {name}"))?;
@@ -299,11 +310,38 @@ fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> 
     }
 }
 
-fn run_bundled_plugin() -> Result<u8> {
+fn run_feature(dir: &Path, command: FeatureCommand, format: Format) -> Result<u8> {
+    let workspace = Workspace::discover(dir)?;
+    let policy = workspace.load_policy(today())?;
+    let subject = current_subject(&workspace.root)?;
+    let report = maat_engine::feature_map(&workspace, &policy, &subject)?;
+    match command {
+        FeatureCommand::List => {
+            emit(format, &report, render::feature_map)?;
+            Ok(EXIT_OK)
+        }
+        FeatureCommand::Inspect { id } => {
+            let id = maat_engine::domain::FeatureId::new(id)?;
+            let feature = report
+                .features
+                .iter()
+                .find(|f| f.feature.id == id)
+                .with_context(|| format!("unknown feature `{id}`"))?;
+            emit(format, feature, render::feature)?;
+            Ok(EXIT_OK)
+        }
+    }
+}
+
+fn run_bundled_plugin(name: &str) -> Result<u8> {
     let mut input = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
     let request: VerifyRequest = serde_json::from_str(&input).context("invalid VerifyRequest")?;
-    let response = maat_plugin_architecture::verify(&request);
+    let response = if name == "features" {
+        maat_engine::feature::verify(&request)
+    } else {
+        maat_plugin_architecture::verify(&request)
+    };
     std::io::stdout()
         .lock()
         .write_all(&serde_json::to_vec(&response)?)?;

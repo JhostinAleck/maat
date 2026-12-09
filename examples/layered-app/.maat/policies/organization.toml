@@ -5,6 +5,13 @@ id = "organization.base"
 command = ["maat", "plugin", "exec", "architecture"]
 timeout_ms = 30000
 
+[plugins.features]
+command = ["maat", "plugin", "exec", "features"]
+
+[rules."features.anchors"]
+plugin = "features"
+requirement = "mandatory"
+
 [rules."architecture.layers"]
 plugin = "architecture"
 requirement = "mandatory"
@@ -23,8 +30,8 @@ infrastructure = ["domain", "application"]
 domain = ["pg"]
 
 [gates.merge]
-require = ["architecture.layers"]
+require = ["architecture.layers", "features.anchors"]
 
 [hooks]
-"commit.before" = ["architecture.layers"]
-"merge.before" = ["architecture.layers"]
+"commit.before" = ["architecture.layers", "features.anchors"]
+"merge.before" = ["architecture.layers", "features.anchors"]

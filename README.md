@@ -28,6 +28,7 @@ maat gate evaluate merge    # BLOCK
 | `maat hook run <event>` / `maat hook install` | Run the rules of a hook / install the git pre-commit hook |
 | `maat gate evaluate <gate> [--fresh] [--base REV]` | Decide whether the current code may proceed |
 | `maat policy resolve` / `maat policy diff --base REV` | Show effective rules and their origin / list policy weakening |
+| `maat feature list` / `maat feature inspect <id>` | Navigate the feature map and each feature's verification status |
 | `maat schema <name>` | Print the JSON Schema of a MAAT document |
 
 Exit codes: `0` allow, `1` MAAT error, `2` usage, `10` block, `11` verification required, `12` approval required.
@@ -51,6 +52,7 @@ cd ui && pnpm dev     # run the UI
 - [Trust and threat model](docs/TRUST_MODEL.md)
 - [Policy model](docs/POLICY_MODEL.md)
 - [Plugin protocol](docs/PLUGIN_PROTOCOL.md)
+- [Feature map](docs/FEATURE_MAP.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture decision records](docs/adr/)
 
