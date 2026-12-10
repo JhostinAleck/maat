@@ -85,6 +85,8 @@ Los documentos que cruzan fronteras son contratos versionados: evidencia, gate, 
 
 Las pruebas también se prueban. La rutina `weekly` ejecuta `cargo mutants` sobre los crates del núcleo (`maat-domain`, `maat-trust`, `maat-routines`, `maat-policy`, `maat-machines`): inyecta pequeños bugs y exige que las pruebas atrapen cada uno. Un mutante que sobrevive se convierte en un hallazgo como cualquier otro.
 
+`cargo xtask repro` verifica que dos compilaciones release del mismo commit desde rutas distintas sean idénticas ([ADR-0023](adr/0023-reproducible-builds.md)).
+
 En los pull requests, CI también ejecuta el gate con `--base` para exigir aprobación ante un debilitamiento de políticas.
 
 Toolchains fijadas: Rust en `rust-toolchain.toml`, Node y pnpm en `ui/package.json`, GitHub Actions por SHA.

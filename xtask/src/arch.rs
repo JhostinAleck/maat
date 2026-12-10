@@ -124,7 +124,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "landlock",
         ],
     ),
-    ("xtask", &["maat-cli", "serde_json", "anyhow"]),
+    ("xtask", &["maat-cli", "serde_json", "anyhow", "sha2"]),
 ];
 
 pub(crate) fn run() -> Result<()> {

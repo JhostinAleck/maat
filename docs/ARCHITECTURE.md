@@ -85,6 +85,8 @@ Documents that cross boundaries are versioned contracts: evidence, gate, decisio
 
 Tests are themselves tested. The `weekly` routine runs `cargo mutants` on the core crates (`maat-domain`, `maat-trust`, `maat-routines`, `maat-policy`, `maat-machines`): it injects small bugs and requires the tests to catch every one. A surviving mutant becomes a finding like any other.
 
+`cargo xtask repro` checks that two release builds of the same commit from different paths are identical ([ADR-0023](adr/0023-reproducible-builds.md)).
+
 On pull requests, CI also runs the gate with `--base` to require approval for policy weakening.
 
 Pinned toolchains: Rust in `rust-toolchain.toml`, Node and pnpm in `ui/package.json`, GitHub Actions by SHA.

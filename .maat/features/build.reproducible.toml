@@ -1,0 +1,13 @@
+version = 1
+id = "build.reproducible"
+title = "Reproducible release builds"
+description = "Two release builds of the same commit from different paths produce the same binary, checked weekly and on release."
+owner = "maat-core"
+risk = "high"
+actors = ["ci", "developer"]
+
+rules = ["build.reproducible"]
+
+[anchors]
+files = ["xtask/src/release.rs", ".github/workflows/reproducible.yml", "docs/adr/0023-reproducible-builds.md"]
+contains = [{ path = "xtask/src/release.rs", text = "pub(crate) fn repro" }]

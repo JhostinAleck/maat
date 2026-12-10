@@ -62,6 +62,12 @@ requirement = "recommended"
 locked = true
 config = { run = ["cargo", "mutants", "--in-place", "--no-shuffle", "-p", "maat-domain", "-p", "maat-trust", "-p", "maat-routines", "-p", "maat-policy", "-p", "maat-machines"], timeout_ms = 5400000 }
 
+[rules."build.reproducible"]
+plugin = "command"
+requirement = "recommended"
+locked = true
+config = { run = ["cargo", "xtask", "repro"], timeout_ms = 5400000 }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -105,7 +111,7 @@ dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
 escalate = ["node", "scripts/routines/gesso-dispatch.mjs"]
 
 [routines.weekly]
-rules = ["mutants.core"]
+rules = ["mutants.core", "build.reproducible"]
 max_attempts = 2
 cooldown_minutes = 10080
 dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]

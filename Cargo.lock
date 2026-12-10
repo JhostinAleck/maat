@@ -2134,6 +2134,7 @@ dependencies = [
  "anyhow",
  "maat-cli",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

@@ -2,6 +2,7 @@
 
 mod arch;
 mod docs;
+mod release;
 mod schemas;
 
 use std::path::PathBuf;
@@ -163,8 +164,12 @@ fn main() -> ExitCode {
         ["arch"] => arch::run(),
         ["docs"] => docs::run(),
         ["gate", rest @ ..] => self_gate(rest),
+        ["release"] => release::release(),
+        ["repro"] => release::repro(),
         _ => {
-            eprintln!("usage: cargo xtask <ci | schemas [--check] | arch | docs | gate [args]>");
+            eprintln!(
+                "usage: cargo xtask <ci | schemas [--check] | arch | docs | gate [args] | release | repro>"
+            );
             return ExitCode::from(2);
         }
     };

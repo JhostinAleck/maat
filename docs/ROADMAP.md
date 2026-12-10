@@ -79,6 +79,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - `extends` accepts packages from other git repositories pinned by commit and sha256, cached and verified on every load; `maat policy pin` writes the entry ([ADR-0022](adr/0022-pinned-policy-packages.md)).
 
+## 9. Reproducible builds (done)
+
+- `cargo xtask release` builds with remapped paths and prints the sha256; `cargo xtask repro` proves two builds from different paths are identical, weekly on the Mac mini and in the `reproducible` workflow ([ADR-0023](adr/0023-reproducible-builds.md)).
+
 ## Later
 
-Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, reproducible builds and editing from the UI.
+Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence and editing from the UI.

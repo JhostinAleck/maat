@@ -79,6 +79,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - `extends` acepta paquetes de otros repositorios git fijados por commit y sha256, cacheados y verificados en cada carga; `maat policy pin` escribe la entrada ([ADR-0022](adr/0022-pinned-policy-packages.md)).
 
+## 9. Builds reproducibles (hecho)
+
+- `cargo xtask release` compila con rutas reasignadas e imprime el sha256; `cargo xtask repro` demuestra que dos compilaciones desde rutas distintas son idénticas, cada semana en el Mac mini y en el workflow `reproducible` ([ADR-0023](adr/0023-reproducible-builds.md)).
+
 ## Más adelante
 
-Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, builds reproducibles y edición desde la UI.
+Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada y edición desde la UI.
