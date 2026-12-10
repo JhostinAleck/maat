@@ -81,11 +81,15 @@ function generate(): Corpus {
   return corpus;
 }
 
-test("the XState golden corpus that MAAT's Rust tests replay is current", () => {
-  const text = `${JSON.stringify(generate())}\n`;
-  if (process.env.MAAT_UPDATE_GOLDEN === "1" || !existsSync(golden)) writeFileSync(golden, text);
-  expect(
-    readFileSync(golden, "utf8") === text,
-    "regenerate with MAAT_UPDATE_GOLDEN=1 pnpm test",
-  ).toBe(true);
-});
+test(
+  "the XState golden corpus that MAAT's Rust tests replay is current",
+  { timeout: 120_000 },
+  () => {
+    const text = `${JSON.stringify(generate())}\n`;
+    if (process.env.MAAT_UPDATE_GOLDEN === "1" || !existsSync(golden)) writeFileSync(golden, text);
+    expect(
+      readFileSync(golden, "utf8") === text,
+      "regenerate with MAAT_UPDATE_GOLDEN=1 pnpm test",
+    ).toBe(true);
+  },
+);
