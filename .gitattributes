@@ -3,3 +3,4 @@
 schemas/*.json linguist-generated
 ui/src/generated/** linguist-generated
 ui/pnpm-lock.yaml linguist-generated
+crates/maat-machines/tests/fixtures/xstate-golden.json linguist-generated=true -diff

@@ -193,11 +193,12 @@ impl<'m> Semantics<'m> {
 
     fn is_descendant(&self, a: usize, b: usize) -> bool {
         let mut current = self.parent(a);
-        while let Some(p) = current {
-            if p == b {
-                return true;
+        for _ in 0..self.m.nodes.len() {
+            match current {
+                Some(p) if p == b => return true,
+                Some(p) => current = self.parent(p),
+                None => return false,
             }
-            current = self.parent(p);
         }
         false
     }
@@ -208,12 +209,14 @@ impl<'m> Semantics<'m> {
             return out;
         }
         let mut current = self.parent(n);
-        while let Some(p) = current {
-            if Some(p) == to {
-                break;
+        for _ in 0..self.m.nodes.len() {
+            match current {
+                Some(p) if Some(p) != to => {
+                    out.push(p);
+                    current = self.parent(p);
+                }
+                Some(_) | None => break,
             }
-            out.push(p);
-            current = self.parent(p);
         }
         out
     }
@@ -539,16 +542,17 @@ impl<'m> Semantics<'m> {
                         .get(t2)
                         .is_some_and(|r2| self.is_descendant(r1.source, r2.source))
                 });
-                let mut replaced: Vec<usize> = set
-                    .iter()
-                    .copied()
-                    .filter(|t| !conflicts.contains(t))
-                    .collect();
-                replaced.push(t1);
-                if !descends {
+                if descends {
+                    let mut replaced: Vec<usize> = set
+                        .iter()
+                        .copied()
+                        .filter(|t| !conflicts.contains(t))
+                        .collect();
+                    replaced.push(t1);
+                    next.push(replaced);
+                } else {
                     next.push(set);
                 }
-                next.push(replaced);
             }
             next.sort();
             next.dedup();
@@ -622,6 +626,13 @@ impl<'m> Semantics<'m> {
                     break;
                 }
             }
+        }
+        let automatic = |event: &str| event == "always" || event == "done";
+        if out
+            .iter()
+            .any(|(event, guard, _)| guard.is_none() && automatic(event))
+        {
+            out.retain(|(event, _, _)| automatic(event));
         }
         Some(out)
     }
@@ -772,7 +783,10 @@ impl Graph {
         }
         paths.insert(self.initial.clone(), Vec::new());
         let mut queue = VecDeque::from([self.initial.clone()]);
-        while let Some(state) = queue.pop_front() {
+        for _ in 0..=self.states.len() {
+            let Some(state) = queue.pop_front() else {
+                break;
+            };
             let base = paths.get(&state).cloned().unwrap_or_default();
             for edge in self.outgoing(&state) {
                 if paths.contains_key(&edge.to) || avoid.contains(&edge.to) {

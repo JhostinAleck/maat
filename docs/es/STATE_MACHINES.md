@@ -14,6 +14,8 @@ MAAT lee máquinas de estado en el **formato de configuración JSON de XState v5
 | `on`, `always`, `after`, `invoke.onDone`, `invoke.onError`, `onDone` | Transiciones, con el nombre de su evento (`always`, `after:<delay>`, `invoke.done:<src>`, `invoke.error:<src>`, `done`) |
 | Targets `"x"`, `".child"`, `"#id"`, `"#id.path"` | Se resuelven con las reglas de XState: hermano, hijo o id de estado |
 | Transiciones en estados ancestros | Aplican a los descendientes; una transición sin guard en un hijo oculta a las de sus ancestros para el mismo evento |
+| `always` u `onDone` sin guard | La configuración es transitoria: XState sale de ella en el mismo macropaso, así que no acepta eventos externos |
+| Varias transiciones para un evento cuyas salidas se solapan | Se resuelven como en XState y SCXML: gana la del estado más profundo y, si no, la primera en orden de documento |
 | `guard` | Se registra en la transición y se trata como posiblemente verdadero |
 | `type: "final"` | Terminal; nunca es un callejón sin salida |
 | `type: "parallel"`, transiciones con varios targets, `reenter` | Se analizan como configuraciones: el conjunto de estados atómicos activos a la vez, con nombres como `editor.form.valid \| editor.upload.idle`. Un evento puede mover varias regiones; una transición entre regiones reinicia las demás; `onDone` se dispara cuando todas las regiones son finales ([ADR-0016](adr/0016-parallel-states-as-configurations.md)) |
@@ -104,3 +106,5 @@ config = { machine = "machines/checkout.json", run = ["pnpm", "exec", "playwrigh
 | `passed` | Toda transición observada está en el modelo y la cobertura cumple el mínimo |
 
 El nivel de garantía es `tested`. La CI del propio MAAT ejecuta esta cadena sobre una app de demostración con XState real y Chromium al 100% de cobertura, y una prueba diferencial ejecuta actores reales de XState con eventos y guards aleatorios para comprobar que el modelo de MAAT permite cada transición que XState realmente hace.
+
+El crate de Rust no depende de Node para esta garantía: `crates/maat-machines/tests/fixtures/xstate-golden.json` guarda miles de trazas grabadas con XState real, y una prueba en Rust las reproduce en ambas direcciones. Cada paso que dio XState debe estar permitido por el modelo de MAAT, y cada transición del modelo de MAAT debe aparecer en alguna traza real. Las pruebas del paquete fallan si el corpus queda desactualizado; se regenera con `MAAT_UPDATE_GOLDEN=1 pnpm test` en `packages/maat-playwright`. Las trazas registran cada evento enviado, incluidos los que XState ignora, así que también se atrapa un movimiento que MAAT forzaría y XState no hace. Este corpus encontró dos bugs semánticos: MAAT aceptaba eventos externos en configuraciones transitorias, y trataba las transiciones en conflicto como una elección libre, cuando XState, igual que SCXML, prefiere la transición cuyo origen es más profundo y, si no, la primera en orden de documento.

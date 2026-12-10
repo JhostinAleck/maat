@@ -1,0 +1,33 @@
+{
+  "id": "cf",
+  "initial": "idle",
+  "on": { "RESTART": { "target": ".idle", "reenter": true } },
+  "states": {
+    "idle": { "on": { "START": "run", "RECALL": "back" } },
+    "back": { "type": "history" },
+    "run": {
+      "type": "parallel",
+      "on": { "HALT": "idle" },
+      "states": {
+        "b": {
+          "initial": "b1",
+          "states": { "b1": { "on": { "E": "b2" } }, "b2": { "on": { "E": "b1" } } }
+        },
+        "a": {
+          "type": "parallel",
+          "on": { "E": ".x.x1" },
+          "states": {
+            "x": {
+              "initial": "x1",
+              "states": { "x1": { "on": { "F": "x2" } }, "x2": { "on": { "F": "x1" } } }
+            },
+            "y": {
+              "initial": "y1",
+              "states": { "y1": { "on": { "E": "y2" } }, "y2": { "on": { "E": "y1" } } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

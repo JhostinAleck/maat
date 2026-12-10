@@ -1,0 +1,92 @@
+{
+  "id": "sem",
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "on": {
+        "START": "work",
+        "JUMP": "#lane.right",
+        "RESUME": "work.hist",
+        "DEEP": "work.deepHist"
+      }
+    },
+    "work": {
+      "type": "parallel",
+      "on": {
+        "STOP": "idle",
+        "REDO": {
+          "target": "work",
+          "reenter": true
+        }
+      },
+      "states": {
+        "hist": {
+          "type": "history"
+        },
+        "deepHist": {
+          "type": "history",
+          "history": "deep"
+        },
+        "a": {
+          "initial": "a1",
+          "on": {
+            "RESET": ".a1",
+            "REENTER": {
+              "target": ".a1",
+              "reenter": true
+            },
+            "BOTH": ["#lane.left", ".a2"]
+          },
+          "states": {
+            "ah": {
+              "type": "history"
+            },
+            "a1": {
+              "on": {
+                "GO": "a2",
+                "STOP": "a2"
+              }
+            },
+            "a2": {
+              "on": {
+                "GO": "a1",
+                "BACK": "ah",
+                "LEAVE": "#sem.idle"
+              }
+            }
+          }
+        },
+        "b": {
+          "id": "lane",
+          "initial": "left",
+          "on": {
+            "GO": {
+              "target": ".right",
+              "guard": "ready"
+            }
+          },
+          "states": {
+            "left": {
+              "on": {
+                "FLIP": "right"
+              }
+            },
+            "right": {
+              "on": {
+                "FLIP": "left",
+                "SKIP": "#lane.left",
+                "LEAVE": "left"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "on": {
+    "RESTART": {
+      "target": ".idle",
+      "reenter": true
+    }
+  }
+}

@@ -92,7 +92,13 @@ test.skipIf(!maat)(
   "XState never takes a transition MAAT's model does not allow",
   { timeout: 900_000 },
   () => {
-    for (const name of ["document.json", "order.json", "player.json"]) {
+    for (const name of [
+      "conflicts.json",
+      "document.json",
+      "order.json",
+      "player.json",
+      "semantics.json",
+    ]) {
       const file = fileURLToPath(new URL(`../e2e/${name}`, import.meta.url));
       const report = JSON.parse(
         execFileSync(maat ?? "", ["machine", "inspect", file, "--format", "json"], {
@@ -123,7 +129,7 @@ test.skipIf(!maat)(
         const actor = createActor(machine, {
           inspect: maatInspector((s) => steps.push(s)),
         }).start();
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 12 && actor.getSnapshot().status === "active"; i++) {
           const event = events[Math.floor(random() * events.length)];
           if (event !== undefined) actor.send({ type: event });
         }

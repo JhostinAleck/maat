@@ -477,6 +477,15 @@ fn the_plugin_reports_outcomes_and_its_assumptions() {
         json!({ "machine": "machines/order.json", "forbidden": ["shipped"] }),
     );
     assert_eq!(bad.outcome, Outcome::Failed);
+    assert_eq!(bad.scope.paths, ["machines/order.json"]);
+    assert!(
+        bad.diagnostics[0]
+            .help
+            .as_ref()
+            .is_some_and(|h| h.contains("forbidden") || h.contains("Forbidden")),
+        "{:?}",
+        bad.diagnostics[0].help
+    );
     assert!(bad.diagnostics[0].message.contains("CHECKOUT"));
 
     assert_eq!(
@@ -599,4 +608,114 @@ proptest! {
             prop_assert_eq!(replay(&report, &path.steps), Some(path.covers.to.clone()));
         }
     }
+}
+
+#[test]
+fn transient_configurations_take_no_external_events() {
+    let machine = json!({
+        "id": "t",
+        "initial": "a",
+        "states": {
+            "a": { "on": { "GO": "b" } },
+            "b": { "always": "c", "on": { "SKIP": "d" } },
+            "c": { "always": { "target": "a", "guard": "flaky" }, "on": { "STAY": "d" } },
+            "d": { "type": "final" }
+        }
+    });
+    let report = analyze(&machine, &Properties::default());
+    assert!(has_edge(&report, "b", "always", "c"));
+    assert!(!has_edge(&report, "b", "SKIP", "d"), "{:?}", report.edges);
+    assert!(has_edge(&report, "c", "STAY", "d"));
+}
+
+fn guarded_regions(n: usize) -> Value {
+    let regions: serde_json::Map<String, Value> = (0..n)
+        .map(|r| {
+            (
+                format!("r{r}"),
+                json!({
+                    "initial": "s",
+                    "states": {
+                        "s": { "on": { "GO": { "target": "t", "guard": "maybe" } } },
+                        "t": {}
+                    }
+                }),
+            )
+        })
+        .collect();
+    json!({ "id": "wide", "type": "parallel", "states": regions })
+}
+
+#[test]
+fn simultaneous_choices_are_bounded_exactly_at_the_limit() {
+    let at_limit = analyze(&guarded_regions(9), &Properties::default());
+    assert!(!kinds(&at_limit).contains(&FindingKind::Unsupported));
+    let over = analyze(&guarded_regions(10), &Properties::default());
+    assert!(kinds(&over).contains(&FindingKind::Unsupported));
+}
+
+#[test]
+fn an_invalid_region_or_history_default_stops_the_analysis() {
+    let broken_region = json!({
+        "id": "p",
+        "type": "parallel",
+        "states": {
+            "ok": { "initial": "x", "states": { "x": {} } },
+            "broken": { "states": { "y": {} } }
+        }
+    });
+    let broken_history = json!({
+        "id": "h",
+        "initial": "back",
+        "states": {
+            "back": { "type": "history", "target": "both" },
+            "both": {
+                "type": "parallel",
+                "states": {
+                    "ok": { "initial": "x", "states": { "x": {} } },
+                    "broken": { "states": { "y": {} } }
+                }
+            }
+        }
+    });
+    for machine in [broken_region, broken_history] {
+        let report = analyze(&machine, &Properties::default());
+        assert!(kinds(&report).contains(&FindingKind::Invalid), "{machine}");
+        assert!(report.states.is_empty(), "{machine}: {:?}", report.states);
+        assert_eq!(report.edges, []);
+    }
+}
+
+#[test]
+fn unreachable_states_keep_whether_they_are_final() {
+    let report = analyze(
+        &json!({
+            "id": "u",
+            "initial": "a",
+            "states": {
+                "a": { "on": { "GO": "done" } },
+                "done": { "type": "final" },
+                "ghost": { "type": "final" },
+                "lost": {}
+            }
+        }),
+        &Properties::default(),
+    );
+    assert_eq!(report.finals, ["done", "ghost"]);
+}
+
+#[test]
+fn unknown_state_types_are_reported() {
+    let report = analyze(
+        &json!({ "id": "x", "initial": "a", "states": { "a": { "type": "weird" } } }),
+        &Properties::default(),
+    );
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| f.kind == FindingKind::Invalid && f.message.contains("weird")),
+        "{:?}",
+        report.findings
+    );
 }
