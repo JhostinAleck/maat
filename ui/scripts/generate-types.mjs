@@ -11,6 +11,9 @@ const schemas = [
     "explanation",
     "feature-map",
     "machine-overview",
+    "policy-view",
+    "policy-edit-request",
+    "policy-edit-result",
 ];
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);

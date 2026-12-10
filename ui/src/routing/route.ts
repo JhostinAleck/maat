@@ -2,6 +2,7 @@ export type Route =
   | { kind: "features" }
   | { kind: "feature"; id: string }
   | { kind: "gate"; id: string }
+  | { kind: "policy" }
   | { kind: "not-found"; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -12,6 +13,7 @@ export function parseRoute(hash: string): Route {
     .map(decodeURIComponent);
   const [head, id, ...rest] = segments;
   if (head === undefined) return { kind: "features" };
+  if (head === "policy" && id === undefined) return { kind: "policy" };
   if (rest.length === 0 && id !== undefined && head === "features") return { kind: "feature", id };
   if (rest.length === 0 && id !== undefined && head === "gates") return { kind: "gate", id };
   return { kind: "not-found", path };
@@ -25,6 +27,8 @@ export function href(route: Route): string {
       return `#/features/${encodeURIComponent(route.id)}`;
     case "gate":
       return `#/gates/${encodeURIComponent(route.id)}`;
+    case "policy":
+      return "#/policy";
     case "not-found":
       return `#${route.path}`;
   }

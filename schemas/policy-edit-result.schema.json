@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyEditResult",
+  "type": "object",
+  "properties": {
+    "applied": {
+      "type": "boolean"
+    },
+    "descriptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "valid": {
+      "type": "boolean"
+    },
+    "weakenings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Weakening"
+      }
+    }
+  },
+  "required": [
+    "valid",
+    "applied",
+    "errors",
+    "weakenings",
+    "descriptions"
+  ],
+  "$defs": {
+    "GateId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "HookEvent": {
+      "type": "string",
+      "enum": [
+        "commit.before",
+        "merge.before"
+      ]
+    },
+    "PluginId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "ProtectedChanges": {
+      "type": "string",
+      "enum": [
+        "weakening",
+        "any"
+      ]
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "Weakening": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Requirement"
+            },
+            "kind": {
+              "type": "string",
+              "const": "requirement_lowered"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            },
+            "to": {
+              "$ref": "#/$defs/Requirement"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_unlocked"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/PluginId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "rule_plugin_changed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            },
+            "to": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rule_config_changed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "exception_added"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "paths",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "plugin_changed"
+            },
+            "plugin": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "plugin"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "plugin_removed"
+            },
+            "plugin": {
+              "$ref": "#/$defs/PluginId"
+            }
+          },
+          "required": [
+            "kind",
+            "plugin"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/GateId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate_removed"
+            }
+          },
+          "required": [
+            "kind",
+            "gate"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/GateId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gate_requirement_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "gate",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/HookEvent"
+            },
+            "kind": {
+              "type": "string",
+              "const": "hook_rule_removed"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "required": [
+            "kind",
+            "event",
+            "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "changes": {
+              "$ref": "#/$defs/ProtectedChanges"
+            },
+            "kind": {
+              "type": "string",
+              "const": "protection_relaxed"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "paths",
+            "changes"
+          ]
+        }
+      ]
+    }
+  }
+}

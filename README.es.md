@@ -30,10 +30,12 @@ maat gate evaluate merge    # BLOCK
 | `maat policy resolve` / `maat policy diff --base REV` | Muestra las reglas efectivas y su origen / lista los debilitamientos de políticas |
 | `maat feature list` / `maat feature inspect <id>` | Recorre el mapa de features y el estado de verificación de cada una |
 | `maat machine inspect <file>` / `maat machine paths <file>` | Analiza una máquina de estado JSON de XState v5 / genera secuencias de eventos que cubren cada transición |
+| `maat machine export <file> --out DIR [--forbidden P]` | Exporta el grafo de estados como módulo TLA+ y configuración de TLC |
+| `maat policy pin --git URL --rev REV --path P` | Imprime una entrada de `extends` fijada por commit y sha256 |
 | Plugin `conformance` + `@maat/playwright` | Reproduce cada transición con Playwright y verifica que la app en ejecución siga su máquina de estado |
 | `maat routine run <id> [--dispatch]` / `maat findings` | Bucle exterior: ejecuta verificaciones largas, registra hallazgos, los despacha a agentes con presupuesto y escala a personas |
 | `maat mcp` | Servidor Model Context Protocol por stdio para agentes (`claude mcp add maat -- maat mcp`) |
-| `maat ui [--port 7357]` | UI web de solo lectura en 127.0.0.1: mapa de features, cada feature con el motivo de sus fallos y el estado del gate |
+| `maat ui [--port 7357] [--edit]` | UI web en 127.0.0.1: mapa de features, cada feature con el motivo de sus fallos, el estado del gate y la política; con `--edit`, cambia el nivel de las reglas y agrega excepciones con vencimiento, con una vista previa de lo que se debilita |
 | `maat schema <name>` | Imprime el JSON Schema de un documento de MAAT |
 
 Códigos de salida: `0` allow, `1` error de MAAT, `2` uso, `10` block, `11` se requiere verificación, `12` se requiere aprobación.

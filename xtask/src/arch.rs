@@ -27,6 +27,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "toml",
             "sha2",
             "globset",
+            "toml_edit",
         ],
     ),
     (

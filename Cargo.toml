@@ -34,6 +34,7 @@ insta = { version = "1", features = ["json"] }
 proptest = "1"
 tempfile = "3"
 toml = "1"
+toml_edit = "0.25"
 sha2 = "0.11"
 globset = "0.4"
 ignore = "0.4"

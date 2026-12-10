@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyEditRequest",
+  "type": "object",
+  "properties": {
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PolicyChange"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "changes"
+  ],
+  "$defs": {
+    "Date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "PolicyChange": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "set_requirement"
+            },
+            "requirement": {
+              "$ref": "#/$defs/Requirement"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "rule",
+            "requirement"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expires": {
+              "$ref": "#/$defs/Date"
+            },
+            "op": {
+              "type": "string",
+              "const": "add_exception"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "rule": {
+              "$ref": "#/$defs/RuleId"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "rule",
+            "paths",
+            "reason",
+            "expires"
+          ]
+        }
+      ]
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    }
+  }
+}

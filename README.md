@@ -30,10 +30,12 @@ maat gate evaluate merge    # BLOCK
 | `maat policy resolve` / `maat policy diff --base REV` | Show effective rules and their origin / list policy weakening |
 | `maat feature list` / `maat feature inspect <id>` | Navigate the feature map and each feature's verification status |
 | `maat machine inspect <file>` / `maat machine paths <file>` | Analyze an XState v5 JSON state machine / generate event sequences covering every transition |
+| `maat machine export <file> --out DIR [--forbidden P]` | Export the state graph as a TLA+ module and TLC configuration |
+| `maat policy pin --git URL --rev REV --path P` | Print an `extends` entry pinned by commit and sha256 |
 | Plugin `conformance` + `@maat/playwright` | Replay every transition with Playwright and check the running app follows its state machine |
 | `maat routine run <id> [--dispatch]` / `maat findings` | Outer loop: run long verifications, record findings, dispatch to agents within a budget, escalate to people |
 | `maat mcp` | Model Context Protocol server over stdio for agents (`claude mcp add maat -- maat mcp`) |
-| `maat ui [--port 7357]` | Read-only web UI on 127.0.0.1: feature map, each feature with why it fails, and gate status |
+| `maat ui [--port 7357] [--edit]` | Web UI on 127.0.0.1: feature map, each feature with why it fails, gate status and the policy; with `--edit`, change rule levels and add expiring exceptions with a preview of what weakens |
 | `maat schema <name>` | Print the JSON Schema of a MAAT document |
 
 Exit codes: `0` allow, `1` MAAT error, `2` usage, `10` block, `11` verification required, `12` approval required.

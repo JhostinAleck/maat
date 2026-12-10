@@ -418,9 +418,14 @@ impl Drop for Server {
 }
 
 fn serve(repo: &Repo) -> Server {
+    serve_with(repo, &[])
+}
+
+fn serve_with(repo: &Repo, extra: &[&str]) -> Server {
     use std::io::BufRead;
     let mut child = Command::new(env!("CARGO_BIN_EXE_maat"))
         .args(["ui", "--port", "0"])
+        .args(extra)
         .current_dir(repo.root())
         .stdout(std::process::Stdio::piped())
         .spawn()
@@ -429,7 +434,11 @@ fn serve(repo: &Repo) -> Server {
     std::io::BufReader::new(child.stdout.take().unwrap())
         .read_line(&mut line)
         .unwrap();
-    let port = line.trim().rsplit(':').next().unwrap().parse().unwrap();
+    let url = line
+        .split_whitespace()
+        .find(|w| w.starts_with("http://"))
+        .unwrap();
+    let port = url.rsplit(':').next().unwrap().parse().unwrap();
     Server(child, port)
 }
 
@@ -939,5 +948,100 @@ fn pinning_a_weaker_package_requires_approval() {
     assert!(
         out.contains("gate `merge` no longer requires `architecture.layers`"),
         "{out}"
+    );
+}
+
+fn post(port: u16, path: &str, token: Option<&str>, body: &str) -> (u16, serde_json::Value) {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let token = token.map_or_else(String::new, |t| format!("X-Maat-Token: {t}\r\n"));
+    write!(
+        stream,
+        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nContent-Type: application/json\r\n{token}Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let status = response.split(' ').nth(1).unwrap().parse().unwrap();
+    let body = response.split_once("\r\n\r\n").map_or("", |(_, b)| b);
+    (
+        status,
+        serde_json::from_str(body).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+#[test]
+fn the_policy_can_be_edited_from_the_ui_only_with_its_session_token() {
+    let repo = Repo::new();
+    let host = |s: &Server| format!("127.0.0.1:{}", s.1);
+    let lower = r#"{"changes":[{"op":"set_requirement","rule":"features.anchors","requirement":"recommended"}]}"#;
+
+    let readonly = serve(&repo);
+    let (_, view) = http(readonly.1, "GET", "/api/policy", &host(&readonly));
+    let view: serde_json::Value = serde_json::from_str(&view).unwrap();
+    assert_eq!(view["editable"], false);
+    assert_eq!(
+        post(readonly.1, "/api/policy/preview", Some("x"), lower).0,
+        403
+    );
+    drop(readonly);
+
+    let server = serve_with(&repo, &["--edit"]);
+    let (_, page) = http(server.1, "GET", "/", &host(&server));
+    let token = page.split("name=\"maat-token\" content=\"").nth(1).unwrap()[..64].to_owned();
+    let (_, view) = http(server.1, "GET", "/api/policy", &host(&server));
+    let view: serde_json::Value = serde_json::from_str(&view).unwrap();
+    assert_eq!(view["editable"], true);
+    let layers = view["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "architecture.layers")
+        .unwrap();
+    assert_eq!(layers["locked"], true);
+
+    assert_eq!(post(server.1, "/api/policy/preview", None, lower).0, 403);
+    assert_eq!(
+        post(
+            server.1,
+            "/api/policy/preview",
+            Some(&"0".repeat(64)),
+            lower
+        )
+        .0,
+        403
+    );
+
+    let (status, preview) = post(server.1, "/api/policy/preview", Some(&token), lower);
+    assert_eq!(status, 200, "{preview}");
+    assert_eq!(preview["valid"], true);
+    assert_eq!(preview["applied"], false);
+    assert_eq!(preview["weakenings"][0]["kind"], "requirement_lowered");
+
+    let locked = r#"{"changes":[{"op":"set_requirement","rule":"architecture.layers","requirement":"recommended"}]}"#;
+    let (_, refused) = post(server.1, "/api/policy/apply", Some(&token), locked);
+    assert_eq!(refused["valid"], false);
+    assert!(
+        refused["errors"][0].as_str().unwrap().contains("locked"),
+        "{refused}"
+    );
+
+    let before = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    let (_, applied) = post(server.1, "/api/policy/apply", Some(&token), lower);
+    assert_eq!(applied["applied"], true, "{applied}");
+    let after = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    let added = "[rules.\"features.anchors\"]\nrequirement = \"recommended\"\n\n";
+    assert_eq!(
+        after.replacen(added, "", 1),
+        before,
+        "only the change is added: {after}"
+    );
+    let (_, out, _) = repo.maat(&["policy", "resolve"]);
+    assert!(out.contains("features.anchors [recommended]"), "{out}");
+    let (code, _, _) = repo.maat(&["policy", "diff", "--base", "main"]);
+    assert_eq!(
+        code, 12,
+        "the edit is still a weakening that needs approval in CI"
     );
 }

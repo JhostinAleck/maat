@@ -6,7 +6,7 @@ use maat_engine::trust::{Decision, GateSpec};
 use maat_engine::{CheckReport, Explanation, FeatureMapReport, GateReport};
 use schemars::{Schema, schema_for};
 
-pub const NAMES: [&str; 17] = [
+pub const NAMES: [&str; 20] = [
     "evidence",
     "gate",
     "decision",
@@ -24,6 +24,9 @@ pub const NAMES: [&str; 17] = [
     "ledger",
     "remediation-task",
     "routine-report",
+    "policy-view",
+    "policy-edit-request",
+    "policy-edit-result",
 ];
 
 pub fn by_name(name: &str) -> Option<Schema> {
@@ -45,6 +48,9 @@ pub fn by_name(name: &str) -> Option<Schema> {
         "ledger" => Some(schema_for!(maat_engine::routines::Ledger)),
         "remediation-task" => Some(schema_for!(maat_engine::routines::Task)),
         "routine-report" => Some(schema_for!(maat_engine::RoutineReport)),
+        "policy-view" => Some(schema_for!(maat_engine::PolicyView)),
+        "policy-edit-request" => Some(schema_for!(maat_engine::PolicyEditRequest)),
+        "policy-edit-result" => Some(schema_for!(maat_engine::PolicyEditResult)),
         _ => None,
     }
 }

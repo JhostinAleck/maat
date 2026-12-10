@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyView",
+  "type": "object",
+  "properties": {
+    "editable": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RuleView"
+      }
+    }
+  },
+  "required": [
+    "file",
+    "editable",
+    "rules"
+  ],
+  "$defs": {
+    "ExceptionView": {
+      "type": "object",
+      "properties": {
+        "expired": {
+          "type": "boolean"
+        },
+        "expires": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "paths",
+        "reason",
+        "expires",
+        "source",
+        "expired"
+      ]
+    },
+    "Requirement": {
+      "type": "string",
+      "enum": [
+        "recommended",
+        "mandatory"
+      ]
+    },
+    "RuleId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "RuleView": {
+      "type": "object",
+      "properties": {
+        "defined_by": {
+          "type": "string"
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExceptionView"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "last_changed_by": {
+          "type": "string"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "requirement": {
+          "$ref": "#/$defs/Requirement"
+        }
+      },
+      "required": [
+        "id",
+        "plugin",
+        "requirement",
+        "locked",
+        "defined_by",
+        "last_changed_by",
+        "exceptions"
+      ]
+    }
+  }
+}

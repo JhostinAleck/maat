@@ -430,3 +430,85 @@ fn package_references_must_pin_a_commit_and_a_digest() {
     assert!(matches!(&doc.extends[1], maat_policy::Extends::Package(p) if p.path == "p.toml"));
     assert!(parse("maat.toml", "version = 1\nextends = [{ git = \"x\", rev = \"y\", path = \"z\", sha256 = \"w\", extra = 1 }]\n").is_err());
 }
+
+#[test]
+fn policy_edits_preserve_the_file_and_resolve() {
+    let original = "version = 1\nextends = [\"policies/organization.toml\"]\n\n[gates.merge]\nrequire = [\"architecture.naming\"]\n";
+    let edited = maat_policy::apply_changes(
+        original,
+        &[
+            maat_policy::PolicyChange::SetRequirement {
+                rule: rule("architecture.naming"),
+                requirement: Requirement::Mandatory,
+            },
+            maat_policy::PolicyChange::AddException {
+                rule: rule("architecture.naming"),
+                paths: vec!["legacy/**".into()],
+                reason: "migration".into(),
+                expires: Date::parse("2027-01-31").unwrap(),
+            },
+        ],
+    )
+    .unwrap();
+    assert!(edited.starts_with(original), "{edited}");
+    assert!(
+        edited.contains("[rules.\"architecture.naming\"]\nrequirement = \"mandatory\""),
+        "{edited}"
+    );
+    let doc = parse("maat.toml", &edited).unwrap();
+    assert_eq!(
+        doc.rules[&rule("architecture.naming")].requirement,
+        Some(Requirement::Mandatory)
+    );
+    assert_eq!(doc.exceptions[0].paths, ["legacy/**"]);
+    assert_eq!(doc.exceptions[0].expires.to_string(), "2027-01-31");
+    let layers = [layer("org.toml", ORG), layer("maat.toml", &edited)];
+    let policy = resolve(&layers, today()).unwrap();
+    assert_eq!(
+        policy.rules[&rule("architecture.naming")].requirement,
+        Requirement::Mandatory
+    );
+
+    let again = maat_policy::apply_changes(
+        &edited,
+        &[maat_policy::PolicyChange::SetRequirement {
+            rule: rule("architecture.naming"),
+            requirement: Requirement::Recommended,
+        }],
+    )
+    .unwrap();
+    assert_eq!(again.matches("[rules.\"architecture.naming\"]").count(), 1);
+    assert!(again.contains("requirement = \"recommended\""));
+
+    let invalid = |change| maat_policy::apply_changes(original, &[change]).unwrap_err();
+    assert!(
+        invalid(maat_policy::PolicyChange::AddException {
+            rule: rule("x.y"),
+            paths: vec![],
+            reason: "r".into(),
+            expires: today()
+        })
+        .contains("path")
+    );
+    assert!(
+        invalid(maat_policy::PolicyChange::AddException {
+            rule: rule("x.y"),
+            paths: vec!["a".into()],
+            reason: " ".into(),
+            expires: today()
+        })
+        .contains("reason")
+    );
+    assert!(
+        maat_policy::apply_changes(
+            "rules = 3\nversion = 1\n",
+            &[maat_policy::PolicyChange::SetRequirement {
+                rule: rule("x.y"),
+                requirement: Requirement::Mandatory
+            }]
+        )
+        .unwrap_err()
+        .contains("not a table")
+    );
+    assert!(maat_policy::apply_changes("version = [", &[]).is_err());
+}

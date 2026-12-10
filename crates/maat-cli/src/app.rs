@@ -81,6 +81,11 @@ enum Command {
     Ui {
         #[arg(long, default_value_t = 7357)]
         port: u16,
+        #[arg(
+            long,
+            help = "Allow editing the repository policy from the UI (requests carry a per-session token)"
+        )]
+        edit: bool,
     },
     #[command(subcommand, about = "Analyze XState v5 JSON state machines")]
     Machine(MachineCommand),
@@ -357,8 +362,8 @@ fn run(cli: Cli) -> Result<u8> {
             maat_mcp::run_stdio(dir, std::env::current_exe().ok())?;
             Ok(EXIT_OK)
         }
-        Command::Ui { port } => {
-            crate::ui::serve(&dir, port)?;
+        Command::Ui { port, edit } => {
+            crate::ui::serve(&dir, port, edit)?;
             Ok(EXIT_OK)
         }
         Command::Schema { name } => {

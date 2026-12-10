@@ -5,6 +5,7 @@ import { FeatureMapView } from "./features/FeatureMapView";
 import { FeatureView } from "./features/FeatureView";
 import { GateDecision } from "./gate/GateDecision";
 import { MachineDiagram } from "./machines/MachineDiagram";
+import { PolicyView } from "./policy/PolicyView";
 import { useMessages } from "./i18n/context";
 import { href, parseRoute, type Route } from "./routing/route";
 
@@ -80,6 +81,27 @@ function GatePage({ id }: { id: string }) {
   );
 }
 
+function PolicyPage() {
+  const [version, setVersion] = useState(0);
+  const resource = useResource(api.policy, `policy:${String(version)}`);
+  return (
+    <Loaded resource={resource}>
+      {(policy) => (
+        <PolicyView
+          policy={policy}
+          actions={{
+            preview: api.previewPolicy,
+            apply: api.applyPolicy,
+            applied: () => {
+              setVersion((v) => v + 1);
+            },
+          }}
+        />
+      )}
+    </Loaded>
+  );
+}
+
 function Page({ route }: { route: Route }) {
   const t = useMessages();
   switch (route.kind) {
@@ -89,6 +111,8 @@ function Page({ route }: { route: Route }) {
       return <FeaturesPage id={route.id} />;
     case "gate":
       return <GatePage id={route.id} />;
+    case "policy":
+      return <PolicyPage />;
     case "not-found":
       return <p role="alert">{t.pageNotFound}</p>;
   }
@@ -104,7 +128,9 @@ export function App() {
         <nav>
           <a
             href={href({ kind: "features" })}
-            aria-current={route.kind !== "gate" ? "page" : undefined}
+            aria-current={
+              route.kind === "features" || route.kind === "feature" ? "page" : undefined
+            }
           >
             {t.nav.features}
           </a>
@@ -113,6 +139,12 @@ export function App() {
             aria-current={route.kind === "gate" ? "page" : undefined}
           >
             {t.nav.gate}
+          </a>
+          <a
+            href={href({ kind: "policy" })}
+            aria-current={route.kind === "policy" ? "page" : undefined}
+          >
+            {t.nav.policy}
           </a>
         </nav>
       </header>

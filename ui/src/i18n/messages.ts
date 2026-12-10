@@ -11,7 +11,29 @@ export interface Messages {
   columns: { rule: string; level: string; status: string };
   commit: (sha: string) => string;
   workingTree: (digest: string) => string;
-  nav: { features: string; gate: string };
+  nav: { features: string; gate: string; policy: string };
+  policy: {
+    title: string;
+    readOnly: string;
+    columns: { rule: string; plugin: string; level: string; origin: string; exceptions: string };
+    locked: string;
+    expired: string;
+    until: (date: string) => string;
+    addException: string;
+    exceptionRule: string;
+    exceptionPaths: string;
+    exceptionReason: string;
+    exceptionExpires: string;
+    add: string;
+    pending: (count: number) => string;
+    preview: string;
+    apply: string;
+    discard: string;
+    invalid: string;
+    weakens: string;
+    safe: string;
+    applied: string;
+  };
   features: {
     title: string;
     empty: string;
@@ -61,7 +83,35 @@ const en: Messages = {
   columns: { rule: "Rule", level: "Level", status: "Status" },
   commit: (sha) => `commit ${sha}`,
   workingTree: (digest) => `working tree ${digest}`,
-  nav: { features: "Features", gate: "Merge gate" },
+  nav: { features: "Features", gate: "Merge gate", policy: "Policy" },
+  policy: {
+    title: "Policy",
+    readOnly: "Read-only. Start the UI with `maat ui --edit` to change the repository policy.",
+    columns: {
+      rule: "Rule",
+      plugin: "Plugin",
+      level: "Level",
+      origin: "Defined in",
+      exceptions: "Exceptions",
+    },
+    locked: "locked",
+    expired: "expired",
+    until: (date) => `until ${date}`,
+    addException: "Add an exception",
+    exceptionRule: "Rule",
+    exceptionPaths: "Paths (comma-separated globs)",
+    exceptionReason: "Reason",
+    exceptionExpires: "Expires",
+    add: "Add",
+    pending: (count) => (count === 1 ? "1 pending change" : `${String(count)} pending changes`),
+    preview: "Preview",
+    apply: "Apply to .maat/maat.toml",
+    discard: "Discard",
+    invalid: "These changes are not valid:",
+    weakens: "These changes weaken the policy and will need approval in CI:",
+    safe: "These changes do not weaken the policy.",
+    applied: "Saved to .maat/maat.toml.",
+  },
   features: {
     title: "Feature map",
     empty: "No features declared in .maat/features.",
@@ -125,7 +175,37 @@ const es: Messages = {
   columns: { rule: "Regla", level: "Nivel", status: "Estado" },
   commit: (sha) => `commit ${sha}`,
   workingTree: (digest) => `árbol de trabajo ${digest}`,
-  nav: { features: "Features", gate: "Gate de merge" },
+  nav: { features: "Features", gate: "Gate de merge", policy: "Política" },
+  policy: {
+    title: "Política",
+    readOnly:
+      "Solo lectura. Inicia la UI con `maat ui --edit` para cambiar la política del repositorio.",
+    columns: {
+      rule: "Regla",
+      plugin: "Plugin",
+      level: "Nivel",
+      origin: "Definida en",
+      exceptions: "Excepciones",
+    },
+    locked: "bloqueada",
+    expired: "vencida",
+    until: (date) => `hasta ${date}`,
+    addException: "Agregar una excepción",
+    exceptionRule: "Regla",
+    exceptionPaths: "Rutas (globs separados por comas)",
+    exceptionReason: "Motivo",
+    exceptionExpires: "Vence",
+    add: "Agregar",
+    pending: (count) =>
+      count === 1 ? "1 cambio pendiente" : `${String(count)} cambios pendientes`,
+    preview: "Vista previa",
+    apply: "Aplicar a .maat/maat.toml",
+    discard: "Descartar",
+    invalid: "Estos cambios no son válidos:",
+    weakens: "Estos cambios debilitan la política y necesitarán aprobación en la CI:",
+    safe: "Estos cambios no debilitan la política.",
+    applied: "Guardado en .maat/maat.toml.",
+  },
   features: {
     title: "Mapa de features",
     empty: "No hay features declaradas en .maat/features.",
