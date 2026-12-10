@@ -61,6 +61,12 @@
         }
       }
     },
+    "protected": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProtectionSpec"
+      }
+    },
     "routines": {
       "type": "object",
       "additionalProperties": false,
@@ -177,6 +183,37 @@
       "type": "string",
       "maxLength": 128,
       "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)*$"
+    },
+    "ProtectedChanges": {
+      "type": "string",
+      "enum": [
+        "weakening",
+        "any"
+      ]
+    },
+    "ProtectionSpec": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/ProtectedChanges"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paths",
+        "changes",
+        "reason"
+      ]
     },
     "Requirement": {
       "type": "string",

@@ -28,6 +28,26 @@ pub struct PolicyDocument {
     pub hooks: BTreeMap<HookEvent, Vec<RuleId>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub routines: BTreeMap<RoutineId, RoutineSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protected: Vec<ProtectionSpec>,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ProtectedChanges {
+    Weakening,
+    Any,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProtectionSpec {
+    #[schemars(length(min = 1))]
+    pub paths: Vec<String>,
+    pub changes: ProtectedChanges,
+    pub reason: String,
 }
 
 pub const DEFAULT_MAX_ATTEMPTS: u32 = 3;

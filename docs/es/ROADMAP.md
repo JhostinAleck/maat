@@ -67,6 +67,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 - Un corpus dorado de trazas reales de XState que las pruebas de Rust reproducen en ambas direcciones; encontró y corrigió eventos externos aceptados en configuraciones transitorias.
 - Las rutinas nocturna y semanal corren en una máquina propia con prioridad de fondo, se saltan el código sin cambios y convierten los hallazgos en misiones de Gesso, a las que se avisa cuando el hallazgo se resuelve.
 
+## 6. Verificación protegida (hecho)
+
+- Rutas `[[protected]]`: debilitar pruebas, aserciones, fixtures o la configuración de los verificadores requiere una aprobación distinta de la de política, también aplicada al propio MAAT ([ADR-0020](adr/0020-protected-verification.md)).
+
 ## Más adelante
 
 Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, builds reproducibles y edición desde la UI.

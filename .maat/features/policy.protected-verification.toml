@@ -1,0 +1,17 @@
+version = 1
+id = "policy.protected-verification"
+title = "Protect the verification itself"
+description = "Changes that remove tests or assertions, skip tests, or touch fixtures and verifier configuration require a separate approval."
+owner = "maat-core"
+risk = "critical"
+actors = ["agent", "ci", "reviewer"]
+
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-policy/src/protect.rs", "crates/maat-engine/src/protect.rs", "docs/adr/0020-protected-verification.md"]
+tests = ["crates/maat-policy/tests/protect.rs", "crates/maat-cli/tests/loop.rs"]
+contains = [
+  { path = "crates/maat-policy/src/protect.rs", text = "pub fn protected_changes" },
+  { path = "crates/maat-cli/tests/loop.rs", text = "fn weakening_tests_or_the_specification_requires_approval" },
+]

@@ -385,6 +385,7 @@ impl Tools {
                 gate: &gate,
                 base: args.base.as_deref(),
                 policy_changes_approved: false,
+                verification_changes_approved: false,
                 source,
             };
             evaluate_gate(&workspace, &policy, &subject, &request, today)

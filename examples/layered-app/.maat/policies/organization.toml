@@ -35,3 +35,13 @@ require = ["architecture.layers", "features.anchors"]
 [hooks]
 "commit.before" = ["architecture.layers", "features.anchors"]
 "merge.before" = ["architecture.layers", "features.anchors"]
+
+[[protected]]
+paths = ["tests/**"]
+changes = "weakening"
+reason = "tests are the evidence that the code works"
+
+[[protected]]
+paths = ["machines/**"]
+changes = "any"
+reason = "state machines are the specification"

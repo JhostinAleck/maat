@@ -1,5 +1,7 @@
 use maat_domain::{Evidence, GateId, Subject};
-use maat_policy::{Date, ResolvedPolicy, Weakening, resolve, weakenings};
+use maat_policy::{
+    Date, ProtectedChange, ResolvedPolicy, Weakening, protected_changes, resolve, weakenings,
+};
 use maat_trust::{Decision, evaluate_with_approvals};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -8,6 +10,7 @@ use std::path::Path;
 
 use crate::check::{Selection, check};
 use crate::error::EngineError;
+use crate::protect::protected_diff;
 use crate::store::EvidenceStore;
 use crate::subject::git;
 use crate::workspace::{CONFIG_FILE, Workspace, load_layers};
@@ -18,6 +21,9 @@ pub struct GateReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weakenings: Vec<Weakening>,
     pub policy_changes_approved: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protected_changes: Vec<ProtectedChange>,
+    pub verification_changes_approved: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rejected_evidence_files: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -36,6 +42,7 @@ pub struct GateRequest<'a> {
     pub gate: &'a GateId,
     pub base: Option<&'a str>,
     pub policy_changes_approved: bool,
+    pub verification_changes_approved: bool,
     pub source: EvidenceSource<'a>,
 }
 
@@ -69,16 +76,30 @@ pub fn evaluate_gate(
             )
         }
     };
-    let found = match request.base {
-        Some(base) => base_policy(workspace, base, today)?
-            .map_or_else(Vec::new, |before| weakenings(&before, policy)),
-        None => Vec::new(),
+    let (found, protected) = match request.base {
+        Some(base) => {
+            let before = base_policy(workspace, base, today)?;
+            let mut protections = policy.protected.clone();
+            for p in before.iter().flat_map(|b| b.protected.iter()) {
+                if !protections.contains(p) {
+                    protections.push(p.clone());
+                }
+            }
+            let diffs = protected_diff(workspace, base, &protections)?;
+            (
+                before.map_or_else(Vec::new, |b| weakenings(&b, policy)),
+                protected_changes(&protections, &diffs),
+            )
+        }
+        None => (Vec::new(), Vec::new()),
     };
-    let reasons = if request.policy_changes_approved {
-        Vec::new()
-    } else {
-        found.iter().map(ToString::to_string).collect()
-    };
+    let mut reasons: Vec<String> = Vec::new();
+    if !request.policy_changes_approved {
+        reasons.extend(found.iter().map(ToString::to_string));
+    }
+    if !request.verification_changes_approved {
+        reasons.extend(protected.iter().map(ToString::to_string));
+    }
     let decision = evaluate_with_approvals(&spec, subject, &evidence, reasons);
     let findings = evidence
         .iter()
@@ -91,6 +112,8 @@ pub fn evaluate_gate(
         findings,
         weakenings: found,
         policy_changes_approved: request.policy_changes_approved,
+        protected_changes: protected,
+        verification_changes_approved: request.verification_changes_approved,
         rejected_evidence_files: rejected_files,
         fresh: matches!(request.source, EvidenceSource::Fresh { .. }),
     })

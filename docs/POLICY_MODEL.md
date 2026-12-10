@@ -63,6 +63,24 @@ expires = "2027-03-01"
 
 Given the effective policy at a base revision and at the current code, MAAT lists every weakening. Any weakening makes the gate return `require_approval` ([ADR-0011](adr/0011-policy-weakening-requires-approval.md)).
 
+## Protected verification
+
+A policy can protect the files that make verification meaningful:
+
+```toml
+[[protected]]
+paths = ["tests/**"]
+changes = "weakening"
+reason = "tests are the evidence that the code works"
+
+[[protected]]
+paths = ["machines/**", "tests/fixtures/**", "vitest.config.ts"]
+changes = "any"
+reason = "the specification, ground truth and runner configuration"
+```
+
+With `--base`, the gate reports protected changes since the merge base: removed tests or assertions, added skip or focus markers (`weakening`), or any modification, deletion or move (`any`). Each one requires approval, recorded with `--verification-changes-approved`. Adding files never needs approval. The protections at the base and at the head both apply, and removing or relaxing one is a weakening ([ADR-0020](adr/0020-protected-verification.md)).
+
 ## Not implemented yet
 
 - Path-level overrides of a rule's level (exceptions cover the common case).

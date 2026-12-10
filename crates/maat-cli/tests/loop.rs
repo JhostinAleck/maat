@@ -687,3 +687,79 @@ fn unchanged_code_is_not_verified_twice() {
     assert_eq!(third["skipped"], false);
     assert_eq!(code, 0);
 }
+
+const ORDER_TEST: &str = "import { placeOrder } from \"../src/application/place-order\";\n\ntest(\"places an order\", () => {\n  expect(placeOrder).toBeDefined();\n  expect(typeof placeOrder).toBe(\"function\");\n});\n";
+
+fn verdict(repo: &Repo, extra: &[&str]) -> (i32, serde_json::Value) {
+    let mut args = vec!["gate", "evaluate", "merge", "--base", "main", "--fresh"];
+    args.extend(extra);
+    repo.json(&args)
+}
+
+#[test]
+fn weakening_tests_or_the_specification_requires_approval() {
+    let repo = Repo::new();
+    fix(&repo);
+    repo.write("tests/place-order.test.ts", ORDER_TEST);
+    repo.commit("tested");
+    repo.git(&["checkout", "-q", "-b", "agent"]);
+
+    repo.write(
+        "tests/extra.test.ts",
+        "test(\"more\", () => {\n  expect(1).toBe(1);\n});\n",
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(code, 0, "adding tests needs no approval: {gate:#}");
+
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace("  expect(typeof placeOrder).toBe(\"function\");\n", ""),
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(
+        (code, gate["decision"]["verdict"].as_str()),
+        (12, Some("require_approval")),
+        "{gate:#}"
+    );
+    assert_eq!(gate["protected_changes"][0]["kind"], "assertions_removed");
+    let (_, out, _) = repo.maat(&["gate", "evaluate", "merge", "--base", "main"]);
+    assert!(out.contains("verification change needs approval"), "{out}");
+
+    let (code, _) = verdict(&repo, &["--policy-changes-approved"]);
+    assert_eq!(code, 12, "a policy approval does not cover tests");
+    let (code, gate) = verdict(&repo, &["--verification-changes-approved"]);
+    assert_eq!(code, 0, "{gate:#}");
+
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace("test(", "test.skip("),
+    );
+    let (_, gate) = verdict(&repo, &[]);
+    assert_eq!(gate["protected_changes"][0]["kind"], "skip_added");
+
+    repo.write("tests/place-order.test.ts", ORDER_TEST);
+    let machine = std::fs::read_to_string(repo.root().join("machines/order.json")).unwrap();
+    repo.write(
+        "machines/order.json",
+        &machine.replace("\"cart\"", "\"basket\""),
+    );
+    let (_, gate) = verdict(&repo, &[]);
+    assert_eq!(gate["protected_changes"][0]["kind"], "changed", "{gate:#}");
+    repo.write("machines/order.json", &machine);
+
+    let policy =
+        std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
+    let unprotected = policy.split("\n[[protected]]").next().unwrap().to_owned() + "\n";
+    repo.write(".maat/policies/organization.toml", &unprotected);
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace("  expect(typeof placeOrder).toBe(\"function\");\n", ""),
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(code, 12, "{gate:#}");
+    assert_eq!(gate["weakenings"][0]["kind"], "protection_relaxed");
+    assert_eq!(
+        gate["protected_changes"][0]["kind"], "assertions_removed",
+        "the base branch's protections still apply"
+    );
+}

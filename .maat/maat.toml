@@ -106,3 +106,18 @@ max_attempts = 2
 cooldown_minutes = 10080
 dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
 escalate = ["node", "scripts/routines/gesso-dispatch.mjs"]
+
+[[protected]]
+paths = ["crates/*/tests/**/*.rs", "crates/*/src/**/*.rs", "ui/src/**/*.test.ts", "ui/src/**/*.test.tsx", "packages/maat-playwright/src/**/*.test.ts", "packages/maat-playwright/e2e/**/*.ts", "scripts/**/*.test.mjs"]
+changes = "weakening"
+reason = "tests are the evidence that MAAT works"
+
+[[protected]]
+paths = ["crates/*/tests/fixtures/**", "crates/*/tests/**/*.proptest-regressions", "packages/maat-playwright/e2e/*.json", "**/*.snap"]
+changes = "any"
+reason = "fixtures, recorded failures and snapshots are ground truth"
+
+[[protected]]
+paths = ["xtask/**", ".github/workflows/**", "deny.toml", "clippy.toml", "rust-toolchain.toml", "ui/vite.config.ts", "ui/eslint.config.js", "packages/maat-playwright/vitest.config.ts", "packages/maat-playwright/playwright.config.ts", "packages/maat-playwright/eslint.config.js"]
+changes = "any"
+reason = "these files decide what verification runs and how strict it is"

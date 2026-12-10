@@ -18,11 +18,20 @@
     "policy_changes_approved": {
       "type": "boolean"
     },
+    "protected_changes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProtectedChange"
+      }
+    },
     "rejected_evidence_files": {
       "type": "array",
       "items": {
         "type": "string"
       }
+    },
+    "verification_changes_approved": {
+      "type": "boolean"
     },
     "weakenings": {
       "type": "array",
@@ -34,6 +43,7 @@
   "required": [
     "decision",
     "policy_changes_approved",
+    "verification_changes_approved",
     "fresh"
   ],
   "$defs": {
@@ -345,6 +355,155 @@
       "required": [
         "line",
         "column"
+      ]
+    },
+    "ProtectedChange": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "changed"
+            },
+            "path": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "moved_out"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "skip_added"
+            },
+            "line": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "line",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "tests_removed"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "removed": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "removed",
+            "added",
+            "paths",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "assertions_removed"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            },
+            "removed": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "removed",
+            "added",
+            "paths",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "ProtectedChanges": {
+      "type": "string",
+      "enum": [
+        "weakening",
+        "any"
       ]
     },
     "Reproduction": {
@@ -813,6 +972,29 @@
             "kind",
             "event",
             "rule"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "changes": {
+              "$ref": "#/$defs/ProtectedChanges"
+            },
+            "kind": {
+              "type": "string",
+              "const": "protection_relaxed"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "paths",
+            "changes"
           ]
         }
       ]

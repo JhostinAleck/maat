@@ -8,7 +8,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::date::Date;
 use crate::document::{
-    ExceptionSpec, HookEvent, PluginSpec, PolicyDocument, RoutineSpec, RuleSpec,
+    ExceptionSpec, HookEvent, PluginSpec, PolicyDocument, ProtectedChanges, RoutineSpec, RuleSpec,
 };
 
 #[derive(Debug, Clone)]
@@ -60,6 +60,14 @@ pub struct ResolvedPlugin {
     pub origin: Origin,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ResolvedProtection {
+    pub paths: Vec<String>,
+    pub changes: ProtectedChanges,
+    pub reason: String,
+    pub origin: Origin,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ResolvedPolicy {
     pub plugins: BTreeMap<PluginId, ResolvedPlugin>,
@@ -68,6 +76,8 @@ pub struct ResolvedPolicy {
     pub hooks: BTreeMap<HookEvent, BTreeSet<RuleId>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub routines: BTreeMap<RoutineId, RoutineSpec>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protected: Vec<ResolvedProtection>,
 }
 
 impl ResolvedPolicy {
@@ -138,6 +148,11 @@ pub enum PolicyError {
     },
     #[error("{source_name}: exception for `{rule}` needs a non-empty reason")]
     ExceptionWithoutReason { rule: RuleId, source_name: String },
+    #[error("{source_name}: invalid protection: {message}")]
+    InvalidProtection {
+        source_name: String,
+        message: String,
+    },
 }
 
 fn origin(layer: &Layer) -> Origin {
@@ -190,6 +205,7 @@ struct Resolver {
     gates: BTreeMap<GateId, BTreeSet<RuleId>>,
     hooks: BTreeMap<HookEvent, BTreeSet<RuleId>>,
     routines: BTreeMap<RoutineId, (RoutineSpec, String)>,
+    protected: Vec<ResolvedProtection>,
 }
 
 impl Resolver {
@@ -202,6 +218,7 @@ impl Resolver {
         for exception in &layer.document.exceptions {
             self.apply_exception(layer, &here, exception, today);
         }
+        self.apply_protections(layer, &here);
         for (gate, def) in &layer.document.gates {
             self.gates
                 .entry(gate.clone())
@@ -299,6 +316,33 @@ impl Resolver {
         draft.last_changed_by = here.clone();
     }
 
+    fn apply_protections(&mut self, layer: &Layer, here: &Origin) {
+        for spec in &layer.document.protected {
+            let invalid = |message: String| PolicyError::InvalidProtection {
+                source_name: layer.source.clone(),
+                message,
+            };
+            if spec.paths.is_empty() {
+                self.errors.push(invalid("`paths` is empty".into()));
+                continue;
+            }
+            if spec.reason.trim().is_empty() {
+                self.errors.push(invalid("`reason` is empty".into()));
+                continue;
+            }
+            if let Err(message) = crate::protect::matcher(&spec.paths) {
+                self.errors.push(invalid(message));
+                continue;
+            }
+            self.protected.push(ResolvedProtection {
+                paths: spec.paths.clone(),
+                changes: spec.changes,
+                reason: spec.reason.clone(),
+                origin: here.clone(),
+            });
+        }
+    }
+
     fn apply_exception(
         &mut self,
         layer: &Layer,
@@ -387,6 +431,7 @@ impl Resolver {
                     .into_iter()
                     .map(|(id, (spec, _))| (id, spec))
                     .collect(),
+                protected: self.protected,
             })
         } else {
             Err(self.errors)

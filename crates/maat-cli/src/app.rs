@@ -181,6 +181,11 @@ enum GateCommand {
         policy_changes_approved: bool,
         #[arg(
             long,
+            help = "A trusted reviewer approved changes to protected tests and verifier files (set by CI, never by agents)"
+        )]
+        verification_changes_approved: bool,
+        #[arg(
+            long,
             help = "Run the gate's verifications now and ignore stored evidence (use in CI)"
         )]
         fresh: bool,
@@ -273,17 +278,15 @@ fn run(cli: Cli) -> Result<u8> {
             gate,
             base,
             policy_changes_approved,
+            verification_changes_approved,
             fresh,
         }) => {
             let gate = GateId::new(gate)?;
-            run_gate(
-                &dir,
-                &gate,
-                base.as_deref(),
-                policy_changes_approved,
-                fresh,
-                format,
-            )
+            let approvals = Approvals {
+                policy: policy_changes_approved,
+                verification: verification_changes_approved,
+            };
+            run_gate(&dir, &gate, base.as_deref(), approvals, fresh, format)
         }
         Command::Policy(command) => run_policy(&dir, command, format),
         Command::Explain { rule } => {
@@ -329,11 +332,17 @@ fn run(cli: Cli) -> Result<u8> {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Approvals {
+    policy: bool,
+    verification: bool,
+}
+
 fn run_gate(
     dir: &Path,
     gate: &GateId,
     base: Option<&str>,
-    policy_changes_approved: bool,
+    approvals: Approvals,
     fresh: bool,
     format: Format,
 ) -> Result<u8> {
@@ -352,7 +361,8 @@ fn run_gate(
     let request = GateRequest {
         gate,
         base,
-        policy_changes_approved,
+        policy_changes_approved: approvals.policy,
+        verification_changes_approved: approvals.verification,
         source,
     };
     let report = evaluate_gate(&workspace, &policy, &subject, &request, today)?;

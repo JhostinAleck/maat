@@ -87,6 +87,7 @@ fn api(workspace: &Workspace, path: &str, query: &str) -> Result<Reply> {
             gate: &gate,
             base: None,
             policy_changes_approved: false,
+            verification_changes_approved: false,
             source: EvidenceSource::Store,
         };
         return Ok(Reply::json(&evaluate_gate(

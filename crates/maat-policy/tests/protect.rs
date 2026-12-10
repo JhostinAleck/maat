@@ -1,0 +1,368 @@
+#![allow(clippy::unwrap_used)]
+
+use maat_domain::PolicyId;
+use maat_policy::{
+    Date, FileDiff, FileStatus, Layer, Origin, PolicyError, ProtectedChange, ProtectedChanges,
+    ResolvedProtection, Weakening, parse, protected_changes, resolve, weakenings,
+};
+use proptest::prelude::*;
+
+fn protection(paths: &[&str], changes: ProtectedChanges) -> ResolvedProtection {
+    ResolvedProtection {
+        paths: paths.iter().map(|p| (*p).to_owned()).collect(),
+        changes,
+        reason: "r".into(),
+        origin: Origin {
+            policy: PolicyId::repository(),
+            source: "maat.toml".into(),
+        },
+    }
+}
+
+fn tests() -> Vec<ResolvedProtection> {
+    vec![protection(&["tests/**"], ProtectedChanges::Weakening)]
+}
+
+fn diff(path: &str, status: FileStatus, removed: &[&str], added: &[&str]) -> FileDiff {
+    FileDiff {
+        path: path.into(),
+        status,
+        removed: removed.iter().map(|l| (*l).to_owned()).collect(),
+        added: added.iter().map(|l| (*l).to_owned()).collect(),
+    }
+}
+
+fn kinds(changes: &[ProtectedChange]) -> Vec<&'static str> {
+    changes
+        .iter()
+        .map(|c| match c {
+            ProtectedChange::Changed { .. } => "changed",
+            ProtectedChange::MovedOut { .. } => "moved_out",
+            ProtectedChange::SkipAdded { .. } => "skip_added",
+            ProtectedChange::TestsRemoved { .. } => "tests_removed",
+            ProtectedChange::AssertionsRemoved { .. } => "assertions_removed",
+        })
+        .collect()
+}
+
+#[test]
+fn new_and_stronger_tests_need_no_approval() {
+    let found = protected_changes(
+        &tests(),
+        &[
+            diff(
+                "tests/new.test.ts",
+                FileStatus::Added,
+                &[],
+                &["test(\"pays\", () => {", "  expect(pay()).toBe(true);"],
+            ),
+            diff(
+                "tests/old.rs",
+                FileStatus::Modified,
+                &["    assert_eq!(total, 3);"],
+                &["    assert_eq!(total, 3);", "    assert!(paid);"],
+            ),
+        ],
+    );
+    assert_eq!(found, []);
+}
+
+#[test]
+fn removed_assertions_and_tests_are_weakenings() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/order.rs",
+            FileStatus::Modified,
+            &[
+                "#[test]",
+                "fn pays() {",
+                "    assert!(paid);",
+                "    assert_eq!(total, 3);",
+            ],
+            &["    assert!(paid);"],
+        )],
+    );
+    assert_eq!(kinds(&found), ["tests_removed", "assertions_removed"]);
+    assert!(
+        found[1]
+            .to_string()
+            .contains("2 assertions removed and 1 added in tests/order.rs")
+    );
+}
+
+#[test]
+fn deleting_a_test_file_is_a_weakening() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/order.test.ts",
+            FileStatus::Deleted,
+            &["it(\"pays\", () => {", "  expect(pay()).toBe(true);"],
+            &[],
+        )],
+    );
+    assert_eq!(kinds(&found), ["tests_removed", "assertions_removed"]);
+}
+
+#[test]
+fn skipping_or_focusing_tests_is_a_weakening_but_moving_a_skip_is_not() {
+    for marker in [
+        "#[ignore]",
+        "test.skip(\"pays\", () => {",
+        "it.only(\"pays\", () => {",
+        "describe.skipIf(ci)(\"x\", () => {",
+        "xit(\"pays\", () => {",
+        "@pytest.mark.skip",
+    ] {
+        let found = protected_changes(
+            &tests(),
+            &[diff("tests/a.ts", FileStatus::Modified, &[], &[marker])],
+        );
+        assert_eq!(kinds(&found), ["skip_added"], "{marker}");
+    }
+    let mentioned = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/a.rs",
+            FileStatus::Modified,
+            &[],
+            &[
+                "    repo.write(\"a.ts\", &code.replace(\"test(\", \"test.skip(\"));",
+                "let s = `it.only(`;",
+            ],
+        )],
+    );
+    assert_eq!(
+        mentioned,
+        [],
+        "markers inside string literals are not skips"
+    );
+    let escaped = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/a.ts",
+            FileStatus::Modified,
+            &[],
+            &["log(\"\\\"\"); test.skip(\"x\", f);"],
+        )],
+    );
+    assert_eq!(kinds(&escaped), ["skip_added"]);
+    let moved = protected_changes(
+        &tests(),
+        &[
+            diff("tests/a.rs", FileStatus::Modified, &["#[ignore]"], &[]),
+            diff("tests/b.rs", FileStatus::Modified, &[], &["  #[ignore]"]),
+        ],
+    );
+    assert_eq!(moved, []);
+}
+
+#[test]
+fn moving_tests_between_protected_files_is_not_a_weakening() {
+    let found = protected_changes(
+        &tests(),
+        &[
+            diff(
+                "tests/a.rs",
+                FileStatus::Modified,
+                &["#[test]", "    assert!(x);"],
+                &[],
+            ),
+            diff(
+                "tests/b.rs",
+                FileStatus::Added,
+                &[],
+                &["#[test]", "    assert!(x);"],
+            ),
+        ],
+    );
+    assert_eq!(found, []);
+}
+
+#[test]
+fn moving_a_protected_file_out_of_protection_needs_approval() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "src/old_tests.rs",
+            FileStatus::Renamed {
+                from: "tests/order.rs".into(),
+            },
+            &[],
+            &[],
+        )],
+    );
+    assert_eq!(kinds(&found), ["moved_out"]);
+    let renamed_inside = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/orders.rs",
+            FileStatus::Renamed {
+                from: "tests/order.rs".into(),
+            },
+            &[],
+            &[],
+        )],
+    );
+    assert_eq!(renamed_inside, []);
+}
+
+#[test]
+fn any_change_to_a_strictly_protected_file_needs_approval_but_additions_do_not() {
+    let fixtures = [protection(&["fixtures/**"], ProtectedChanges::Any)];
+    let found = protected_changes(
+        &fixtures,
+        &[
+            diff("fixtures/golden.json", FileStatus::Modified, &["1"], &["2"]),
+            diff("fixtures/gone.json", FileStatus::Deleted, &["1"], &[]),
+            diff("fixtures/new.json", FileStatus::Added, &[], &["3"]),
+            diff("src/lib.rs", FileStatus::Modified, &["assert!(x)"], &[]),
+        ],
+    );
+    assert_eq!(kinds(&found), ["changed", "changed"]);
+}
+
+proptest! {
+    #[test]
+    fn only_adding_lines_without_skips_never_needs_approval(
+        added in prop::collection::vec("[ a-z()!_;.\"#\\[\\]]{0,30}", 0..20),
+        changes in prop_oneof![Just(ProtectedChanges::Weakening), Just(ProtectedChanges::Any)],
+    ) {
+        let added: Vec<String> = added
+            .into_iter()
+            .filter(|l| !maat_policy::protect::is_skip_marker(l))
+            .collect();
+        let found = protected_changes(
+            &[protection(&["tests/**"], changes)],
+            &[FileDiff { path: "tests/x.rs".into(), status: FileStatus::Added, removed: vec![], added }],
+        );
+        prop_assert_eq!(found, vec![]);
+    }
+}
+
+fn policy(text: &str) -> Result<maat_policy::ResolvedPolicy, Vec<PolicyError>> {
+    resolve(
+        &[Layer {
+            source: "maat.toml".into(),
+            document: parse("maat.toml", text).unwrap(),
+        }],
+        Date::parse("2026-12-10").unwrap(),
+    )
+}
+
+const PROTECTED: &str = "version = 1\n[[protected]]\npaths = [\"tests/**\", \"fixtures/**\"]\nchanges = \"any\"\nreason = \"evidence\"\n";
+
+#[test]
+fn protections_are_validated() {
+    assert_eq!(policy(PROTECTED).unwrap().protected.len(), 1);
+    for bad in [
+        PROTECTED.replace("\"tests/**\", \"fixtures/**\"", ""),
+        PROTECTED.replace("\"evidence\"", "\" \""),
+        PROTECTED.replace("\"tests/**\"", "\"tests/[**\""),
+    ] {
+        let errors = policy(&bad).unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [PolicyError::InvalidProtection { .. }]),
+            "{bad}: {errors:?}"
+        );
+    }
+}
+
+#[test]
+fn removing_or_relaxing_a_protection_is_a_policy_weakening() {
+    let base = policy(PROTECTED).unwrap();
+    let relaxed = |text: &str| {
+        weakenings(&base, &policy(text).unwrap())
+            .iter()
+            .any(|w| matches!(w, Weakening::ProtectionRelaxed { .. }))
+    };
+    assert!(!relaxed(PROTECTED));
+    assert!(!relaxed(&PROTECTED.replace(
+        "\"tests/**\", \"fixtures/**\"",
+        "\"fixtures/**\", \"tests/**\""
+    )));
+    assert!(relaxed("version = 1\n"));
+    assert!(relaxed(&PROTECTED.replace("\"any\"", "\"weakening\"")));
+    assert!(relaxed(&PROTECTED.replace(", \"fixtures/**\"", "")));
+    let weak = policy(&PROTECTED.replace("\"any\"", "\"weakening\"")).unwrap();
+    assert_eq!(weakenings(&weak, &base), []);
+    assert!(
+        weakenings(&base, &policy("version = 1\n").unwrap())[0]
+            .to_string()
+            .contains("tests/**, fixtures/**")
+    );
+}
+
+#[test]
+fn removing_helper_code_from_test_files_is_not_removing_tests() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/helpers.rs",
+            FileStatus::Modified,
+            &["fn setup() -> Repo {", "    Repo::new()", "}"],
+            &["fn setup() -> Repo { Repo::new() }"],
+        )],
+    );
+    assert_eq!(found, []);
+}
+
+#[test]
+fn a_marker_after_a_closed_string_is_a_skip() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/a.ts",
+            FileStatus::Modified,
+            &[],
+            &["const a = \"a\"; test.skip(\"x\", f);"],
+        )],
+    );
+    assert_eq!(kinds(&found), ["skip_added"]);
+}
+
+#[test]
+fn renames_are_judged_by_their_content_wherever_protection_applies() {
+    let weakened = |from: &str, to: &str| {
+        !protected_changes(
+            &tests(),
+            &[diff(
+                to,
+                FileStatus::Renamed { from: from.into() },
+                &["    assert!(paid);"],
+                &[],
+            )],
+        )
+        .is_empty()
+    };
+    assert!(weakened("tests/a.rs", "tests/b.rs"));
+    assert!(weakened("src/a.rs", "tests/a.rs"));
+    assert!(!weakened("src/a.rs", "src/b.rs"));
+}
+
+#[test]
+fn a_skip_counts_once_per_occurrence() {
+    let found = protected_changes(
+        &tests(),
+        &[diff(
+            "tests/a.rs",
+            FileStatus::Modified,
+            &["#[ignore]"],
+            &["#[ignore]", "#[ignore]"],
+        )],
+    );
+    assert_eq!(kinds(&found), ["skip_added"]);
+}
+
+#[test]
+fn protection_applies_to_matching_paths_only() {
+    let protections = [
+        protection(&["tests/**"], ProtectedChanges::Weakening),
+        protection(&["fixtures/*.json"], ProtectedChanges::Any),
+    ];
+    assert!(maat_policy::is_protected(&protections, "tests/a/b.rs"));
+    assert!(maat_policy::is_protected(&protections, "fixtures/g.json"));
+    assert!(!maat_policy::is_protected(&protections, "src/lib.rs"));
+    assert!(!maat_policy::is_protected(&[], "tests/a.rs"));
+}

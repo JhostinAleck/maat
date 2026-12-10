@@ -131,6 +131,12 @@ pub fn gate(report: &GateReport) -> String {
     if report.policy_changes_approved && !report.weakenings.is_empty() {
         let _ = writeln!(out, "  policy changes were approved");
     }
+    for c in &report.protected_changes {
+        let _ = writeln!(out, "  verification change needs approval: {c}");
+    }
+    if report.verification_changes_approved && !report.protected_changes.is_empty() {
+        let _ = writeln!(out, "  verification changes were approved");
+    }
     for id in &d.rejected_evidence {
         let _ = writeln!(out, "  rejected invalid evidence {id}");
     }

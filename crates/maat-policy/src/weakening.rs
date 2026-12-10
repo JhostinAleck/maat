@@ -4,7 +4,7 @@ use maat_domain::{GateId, PluginId, Requirement, RuleId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::document::HookEvent;
+use crate::document::{HookEvent, ProtectedChanges};
 use crate::resolve::ResolvedPolicy;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
@@ -51,6 +51,10 @@ pub enum Weakening {
         event: HookEvent,
         rule: RuleId,
     },
+    ProtectionRelaxed {
+        paths: Vec<String>,
+        changes: ProtectedChanges,
+    },
 }
 
 impl std::fmt::Display for Weakening {
@@ -88,6 +92,11 @@ impl std::fmt::Display for Weakening {
             Self::HookRuleRemoved { event, rule } => {
                 write!(f, "hook `{}` no longer runs `{rule}`", event.as_str())
             }
+            Self::ProtectionRelaxed { paths, changes } => write!(
+                f,
+                "protection of {} ({changes:?} changes) was removed or relaxed",
+                paths.join(", ")
+            ),
         }
     }
 }
@@ -167,6 +176,22 @@ pub fn weakenings(base: &ResolvedPolicy, head: &ResolvedPolicy) -> Vec<Weakening
             found.insert(Weakening::HookRuleRemoved {
                 event: *event,
                 rule: rule.clone(),
+            });
+        }
+    }
+
+    for before in &base.protected {
+        let mut wanted = before.paths.clone();
+        wanted.sort();
+        let kept = head.protected.iter().any(|after| {
+            let mut paths = after.paths.clone();
+            paths.sort();
+            paths == wanted && after.changes >= before.changes
+        });
+        if !kept {
+            found.insert(Weakening::ProtectionRelaxed {
+                paths: before.paths.clone(),
+                changes: before.changes,
             });
         }
     }

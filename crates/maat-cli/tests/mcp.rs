@@ -161,4 +161,12 @@ fn an_agent_can_find_fix_and_pass_the_gate_over_mcp() {
         reply["result"]["isError"], true,
         "approval must not be possible over MCP"
     );
+    let reply = agent.request(
+        "tools/call",
+        json!({ "name": "maat_gate", "arguments": { "gate": "merge", "verification_changes_approved": true } }),
+    );
+    assert_eq!(
+        reply["result"]["isError"], true,
+        "approving changes to tests must not be possible over MCP"
+    );
 }

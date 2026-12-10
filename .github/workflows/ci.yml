@@ -45,8 +45,9 @@ jobs:
           pnpm --dir packages/maat-playwright install --frozen-lockfile
           pnpm --dir packages/maat-playwright exec playwright install --with-deps chromium
       - run: cargo xtask ci
-      - name: Policy changes against the base branch
+      - name: Policy and verification changes against the base branch
         if: github.event_name == 'pull_request'
         run: >-
           cargo xtask gate --base origin/${{ github.base_ref }}
           ${{ contains(github.event.pull_request.labels.*.name, 'maat:policy-approved') && '--policy-changes-approved' || '' }}
+          ${{ contains(github.event.pull_request.labels.*.name, 'maat:verification-approved') && '--verification-changes-approved' || '' }}

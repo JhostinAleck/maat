@@ -50,6 +50,38 @@ export type Outcome = "passed" | "failed" | "skipped" | "unknown" | "error" | "n
 export type PolicyId = string;
 export type FeatureId = string;
 export type PluginId = string;
+export type ProtectedChange =
+  | {
+      kind: "changed";
+      path: string;
+      reason: string;
+    }
+  | {
+      from: string;
+      kind: "moved_out";
+      reason: string;
+      to: string;
+    }
+  | {
+      kind: "skip_added";
+      line: string;
+      path: string;
+      reason: string;
+    }
+  | {
+      added: number;
+      kind: "tests_removed";
+      paths: string[];
+      reason: string;
+      removed: number;
+    }
+  | {
+      added: number;
+      kind: "assertions_removed";
+      paths: string[];
+      reason: string;
+      removed: number;
+    };
 export type Weakening =
   | {
       kind: "rule_removed";
@@ -102,15 +134,23 @@ export type Weakening =
       event: HookEvent;
       kind: "hook_rule_removed";
       rule: RuleId;
+    }
+  | {
+      changes: ProtectedChanges;
+      kind: "protection_relaxed";
+      paths: string[];
     };
 export type HookEvent = "commit.before" | "merge.before";
+export type ProtectedChanges = "weakening" | "any";
 
 export interface GateReport {
   decision: Decision;
   findings?: Evidence[];
   fresh: boolean;
   policy_changes_approved: boolean;
+  protected_changes?: ProtectedChange[];
   rejected_evidence_files?: string[];
+  verification_changes_approved: boolean;
   weakenings?: Weakening[];
 }
 export interface Decision {

@@ -924,6 +924,7 @@ dependencies = [
 name = "maat-policy"
 version = "0.1.0"
 dependencies = [
+ "globset",
  "insta",
  "maat-domain",
  "maat-trust",

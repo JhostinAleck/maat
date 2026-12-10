@@ -63,6 +63,24 @@ expires = "2027-03-01"
 
 Dadas la política efectiva en una revisión base y en el código actual, MAAT lista cada debilitamiento. Cualquier debilitamiento hace que el gate devuelva `require_approval` ([ADR-0011](adr/0011-policy-weakening-requires-approval.md)).
 
+## Verificación protegida
+
+Una política puede proteger los archivos que dan sentido a la verificación:
+
+```toml
+[[protected]]
+paths = ["tests/**"]
+changes = "weakening"
+reason = "las pruebas son la evidencia de que el código funciona"
+
+[[protected]]
+paths = ["machines/**", "tests/fixtures/**", "vitest.config.ts"]
+changes = "any"
+reason = "la especificación, los datos de referencia y la configuración del ejecutor"
+```
+
+Con `--base`, el gate reporta los cambios protegidos desde la base de merge: pruebas o aserciones quitadas, marcadores de omisión o de foco agregados (`weakening`), o cualquier modificación, borrado o movimiento (`any`). Cada uno requiere aprobación, que se registra con `--verification-changes-approved`. Agregar archivos nunca requiere aprobación. Se aplican tanto las protecciones de la base como las del head, y quitar o relajar una es un debilitamiento ([ADR-0020](adr/0020-protected-verification.md)).
+
 ## Aún no implementado
 
 - Sobrescrituras a nivel de ruta del nivel de una regla (las excepciones cubren el caso común).

@@ -26,6 +26,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "thiserror",
             "toml",
             "sha2",
+            "globset",
         ],
     ),
     (
