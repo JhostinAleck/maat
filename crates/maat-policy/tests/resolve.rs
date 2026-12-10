@@ -393,3 +393,40 @@ fn weakenings_and_hook_events_describe_themselves() {
     );
     assert_eq!(maat_policy::HookEvent::MergeBefore.as_str(), "merge.before");
 }
+
+#[test]
+fn package_references_must_pin_a_commit_and_a_digest() {
+    let ok = maat_policy::PackageRef {
+        git: "https://github.com/org/policies".into(),
+        rev: "a".repeat(40),
+        path: "maat/base.toml".into(),
+        sha256: "b".repeat(64),
+    };
+    assert_eq!(ok.validate(), Ok(()));
+    assert_eq!(
+        ok.source(),
+        "https://github.com/org/policies@aaaaaaaaaaaa:maat/base.toml"
+    );
+    let broken = |f: &dyn Fn(&mut maat_policy::PackageRef)| {
+        let mut p = ok.clone();
+        f(&mut p);
+        p.validate().unwrap_err()
+    };
+    assert!(broken(&|p| p.rev = "main".into()).contains("commit"));
+    assert!(broken(&|p| p.rev = "A".repeat(40)).contains("commit"));
+    assert!(broken(&|p| p.sha256 = "b".repeat(63)).contains("sha256"));
+    assert!(broken(&|p| p.git = "--upload-pack=evil".into()).contains("git"));
+    assert!(broken(&|p| p.git = "ext::sh -c evil".into()).contains("git"));
+    assert!(broken(&|p| p.git = String::new()).contains("git"));
+    assert!(broken(&|p| p.path = "../x.toml".into()).contains("path"));
+    assert!(broken(&|p| p.path = "/etc/x.toml".into()).contains("path"));
+
+    let doc = parse(
+        "maat.toml",
+        "version = 1\nextends = [\"local.toml\", { git = \"https://x\", rev = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", path = \"p.toml\", sha256 = \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\" }]\n",
+    )
+    .unwrap();
+    assert!(matches!(&doc.extends[0], maat_policy::Extends::File(f) if f == "local.toml"));
+    assert!(matches!(&doc.extends[1], maat_policy::Extends::Package(p) if p.path == "p.toml"));
+    assert!(parse("maat.toml", "version = 1\nextends = [{ git = \"x\", rev = \"y\", path = \"z\", sha256 = \"w\", extra = 1 }]\n").is_err());
+}

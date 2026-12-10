@@ -48,6 +48,18 @@ reason = "Migración en curso, ver ADR-0042"
 expires = "2027-03-01"
 ```
 
+## Paquetes compartidos
+
+Una política de organización puede vivir en su propio repositorio y fijarse por commit y por digest del contenido:
+
+```toml
+extends = [
+  { git = "https://github.com/org/policies", rev = "4f1c…(40 hex)", path = "maat/base.toml", sha256 = "9b2e…(64 hex)" },
+]
+```
+
+`maat policy pin --git https://github.com/org/policies --rev main --path maat/base.toml` resuelve la rama o el tag a un commit, descarga el archivo e imprime esta entrada. Al cargar, MAAT usa una copia en caché cuyo digest coincida, o descarga el commit fijado con `git` y verifica el digest; cualquier discrepancia, una rama en lugar de un commit o una fuente inaccesible es un error. Los commits nuevos en el repositorio del paquete no cambian nada hasta que cambia el pin, y el cambio de pin se revisa como cualquier otro cambio de política. Un paquete solo puede extender otros paquetes fijados. La caché vive en `MAAT_CACHE_DIR`, `XDG_CACHE_HOME/maat`, `LOCALAPPDATA\maat` o `~/.cache/maat`, y funciona sin conexión ([ADR-0022](adr/0022-pinned-policy-packages.md)).
+
 ## Resolución
 
 1. Una regla se define la primera vez que aparece; debe terminar con un `plugin` y un `requirement`.
@@ -84,5 +96,4 @@ Con `--base`, el gate reporta los cambios protegidos desde la base de merge: pru
 ## Aún no implementado
 
 - Sobrescrituras a nivel de ruta del nivel de una regla (las excepciones cubren el caso común).
-- Paquetes compartidos fijados por digest fuera del repositorio.
 - Rego (OPA embebido) para reglas complejas.

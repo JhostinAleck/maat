@@ -75,6 +75,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - Los plugins corren confinados por defecto (`sandbox-exec` en macOS, Landlock en Linux): sin directorio home, sin otros procesos, sin red y escribiendo solo en un directorio temporal privado; correr sin aislamiento es una decisión visible de la política que queda registrada en la evidencia ([ADR-0021](adr/0021-plugin-isolation.md)).
 
+## 8. Paquetes de políticas compartidos (hecho)
+
+- `extends` acepta paquetes de otros repositorios git fijados por commit y sha256, cacheados y verificados en cada carga; `maat policy pin` escribe la entrada ([ADR-0022](adr/0022-pinned-policy-packages.md)).
+
 ## Más adelante
 
-Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, builds reproducibles y edición desde la UI.
+Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, builds reproducibles y edición desde la UI.

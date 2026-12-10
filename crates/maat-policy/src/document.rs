@@ -15,7 +15,7 @@ pub struct PolicyDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<PolicyId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub extends: Vec<String>,
+    pub extends: Vec<Extends>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub plugins: BTreeMap<PluginId, PluginSpec>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -48,6 +48,73 @@ pub struct ProtectionSpec {
     pub paths: Vec<String>,
     pub changes: ProtectedChanges,
     pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Extends {
+    File(String),
+    Package(PackageRef),
+}
+
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct PackageRef {
+    pub git: String,
+    #[schemars(regex(pattern = r"^[0-9a-f]{40}$"))]
+    pub rev: String,
+    pub path: String,
+    #[schemars(regex(pattern = r"^[0-9a-f]{64}$"))]
+    pub sha256: String,
+}
+
+impl PackageRef {
+    pub fn validate(&self) -> Result<(), String> {
+        let hex = |s: &str, n: usize| {
+            s.len() == n
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        };
+        if !hex(&self.rev, 40) {
+            return Err(format!(
+                "`rev` must be a full 40-character commit id, not `{}`",
+                self.rev
+            ));
+        }
+        if !hex(&self.sha256, 64) {
+            return Err(format!(
+                "`sha256` must be 64 lowercase hex characters, not `{}`",
+                self.sha256
+            ));
+        }
+        if self.git.is_empty() || self.git.starts_with('-') || self.git.starts_with("ext::") {
+            return Err(format!(
+                "`git` is not an acceptable repository location: `{}`",
+                self.git
+            ));
+        }
+        if self.path.is_empty()
+            || self.path.starts_with('/')
+            || self.path.split('/').any(|p| p == "..")
+        {
+            return Err(format!(
+                "`path` must be relative inside the package repository: `{}`",
+                self.path
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn source(&self) -> String {
+        format!(
+            "{}@{}:{}",
+            self.git,
+            &self.rev[..12.min(self.rev.len())],
+            self.path
+        )
+    }
 }
 
 pub const DEFAULT_MAX_ATTEMPTS: u32 = 3;

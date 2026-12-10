@@ -12,7 +12,7 @@
     "extends": {
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "#/$defs/Extends"
       }
     },
     "gates": {
@@ -129,6 +129,16 @@
         "expires"
       ]
     },
+    "Extends": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/PackageRef"
+        }
+      ]
+    },
     "GateDef": {
       "type": "object",
       "properties": {
@@ -150,6 +160,32 @@
         "sandbox",
         "sandbox_if_available",
         "none"
+      ]
+    },
+    "PackageRef": {
+      "type": "object",
+      "properties": {
+        "git": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "rev": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "git",
+        "rev",
+        "path",
+        "sha256"
       ]
     },
     "PluginId": {

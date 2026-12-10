@@ -6,8 +6,9 @@ pub mod weakening;
 
 pub use date::Date;
 pub use document::{
-    DEFAULT_COOLDOWN_MINUTES, DEFAULT_MAX_ATTEMPTS, ExceptionSpec, GateDef, HookEvent, Isolation,
-    PluginSpec, PolicyDocument, ProtectedChanges, ProtectionSpec, RoutineSpec, RuleSpec, parse,
+    DEFAULT_COOLDOWN_MINUTES, DEFAULT_MAX_ATTEMPTS, ExceptionSpec, Extends, GateDef, HookEvent,
+    Isolation, PackageRef, PluginSpec, PolicyDocument, ProtectedChanges, ProtectionSpec,
+    RoutineSpec, RuleSpec, parse,
 };
 pub use protect::{FileDiff, FileStatus, ProtectedChange, is_protected, protected_changes};
 pub use resolve::{

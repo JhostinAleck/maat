@@ -763,3 +763,181 @@ fn weakening_tests_or_the_specification_requires_approval() {
         "the base branch's protections still apply"
     );
 }
+
+fn run_with(root: &Path, cache: &Path, args: &[&str]) -> (i32, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_maat"))
+        .args(args)
+        .current_dir(root)
+        .env("MAAT_CACHE_DIR", cache)
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+fn package_repo(dir: &Path, org: &str) -> String {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join("org.toml"), org).unwrap();
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args([
+                "-c",
+                "user.name=org",
+                "-c",
+                "user.email=org@example.com",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+    if !dir.join(".git").exists() {
+        git(&["init", "-q", "-b", "main"]);
+    }
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "policy"]);
+    dir.to_string_lossy().into_owned()
+}
+
+fn use_package(repo: &Repo, entry: &str) {
+    let path = repo.root().join(".maat/maat.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let local = "extends = [\"policies/organization.toml\"]";
+    assert!(text.contains(local) || text.starts_with("version = 1\nextends = ["));
+    let rest: String = text
+        .lines()
+        .filter(|l| !l.starts_with("extends = "))
+        .flat_map(|l| [l, "\n"])
+        .collect();
+    let replaced = rest.replacen("version = 1\n", &format!("version = 1\n{entry}"), 1);
+    std::fs::write(&path, replaced).unwrap();
+}
+
+#[test]
+fn shared_policies_are_pinned_by_commit_and_digest() {
+    let repo = Repo::new();
+    fix(&repo);
+    let org =
+        std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let cache = outside.path().join("cache");
+    let source = package_repo(&outside.path().join("policies"), &org);
+
+    let (code, pinned, err) = run_with(
+        repo.root(),
+        &cache,
+        &[
+            "policy", "pin", "--git", &source, "--rev", "main", "--path", "org.toml",
+        ],
+    );
+    assert_eq!(code, 0, "{err}");
+    assert!(pinned.starts_with("extends = [{ git = "), "{pinned}");
+    use_package(&repo, &pinned);
+    repo.commit("use the shared policy");
+
+    let (code, out, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("architecture.layers [mandatory, locked]"),
+        "{out}"
+    );
+    assert!(out.contains("org.toml"), "{out}");
+
+    package_repo(
+        &outside.path().join("policies"),
+        &org.replace("locked = true\n", ""),
+    );
+    let cached = std::fs::read_dir(cache.join("packages"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    std::fs::write(&cached, "version = 1\n").unwrap();
+    let (code, out, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("architecture.layers [mandatory, locked]"),
+        "the pin ignores new commits and a tampered cache: {out}"
+    );
+
+    std::fs::remove_dir_all(outside.path().join("policies")).unwrap();
+    std::fs::remove_dir_all(cache.join("git")).unwrap();
+    let (code, _, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_eq!(code, 0, "a verified cache works offline: {err}");
+
+    let text = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    let digest = text.split("sha256 = \"").nth(1).unwrap()[..64].to_owned();
+    repo.write(".maat/maat.toml", &text.replace(&digest, &"0".repeat(64)));
+    let (code, _, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_ne!(code, 0);
+    assert!(err.contains("policy package"), "{err}");
+    let rev = text.split("rev = \"").nth(1).unwrap()[..40].to_owned();
+    repo.write(".maat/maat.toml", &text.replace(&rev, "main"));
+    let (code, _, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_ne!(code, 0);
+    assert!(err.contains("40-character commit"), "{err}");
+    repo.write(".maat/maat.toml", &text);
+
+    repo.write(
+        ".maat/maat.toml",
+        &text.replace(
+            "[gates.merge]",
+            "[rules.\"architecture.layers\"]\nrequirement = \"recommended\"\n\n[gates.merge]",
+        ),
+    );
+    let (code, _, err) = run_with(repo.root(), &cache, &["policy", "resolve"]);
+    assert_ne!(code, 0);
+    assert!(
+        err.contains("locked"),
+        "a repository cannot lower a locked rule from a package: {err}"
+    );
+    repo.write(".maat/maat.toml", &text);
+}
+
+#[test]
+fn pinning_a_weaker_package_requires_approval() {
+    let repo = Repo::new();
+    fix(&repo);
+    let org =
+        std::fs::read_to_string(repo.root().join(".maat/policies/organization.toml")).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let cache = outside.path().join("cache");
+    let dir = outside.path().join("policies");
+    let source = package_repo(&dir, &org);
+    let (_, strict, _) = run_with(
+        repo.root(),
+        &cache,
+        &["policy", "pin", "--git", &source, "--path", "org.toml"],
+    );
+    use_package(&repo, &strict);
+    repo.commit("strict");
+    repo.git(&["checkout", "-q", "-b", "agent"]);
+    package_repo(
+        &dir,
+        &org.replace(
+            "require = [\"architecture.layers\", \"features.anchors\"]",
+            "require = [\"features.anchors\"]",
+        ),
+    );
+    let (_, weak, _) = run_with(
+        repo.root(),
+        &cache,
+        &["policy", "pin", "--git", &source, "--path", "org.toml"],
+    );
+    assert_ne!(strict, weak);
+    use_package(&repo, &weak);
+    repo.commit("weaker pin");
+    let (code, out, err) = run_with(repo.root(), &cache, &["policy", "diff", "--base", "main"]);
+    assert_eq!(code, 12, "{out}{err}");
+    assert!(
+        out.contains("gate `merge` no longer requires `architecture.layers`"),
+        "{out}"
+    );
+}

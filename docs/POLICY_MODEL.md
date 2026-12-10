@@ -48,6 +48,18 @@ reason = "Migration in progress, see ADR-0042"
 expires = "2027-03-01"
 ```
 
+## Shared packages
+
+An organization policy can live in its own repository and be pinned by commit and content digest:
+
+```toml
+extends = [
+  { git = "https://github.com/org/policies", rev = "4f1c…(40 hex)", path = "maat/base.toml", sha256 = "9b2e…(64 hex)" },
+]
+```
+
+`maat policy pin --git https://github.com/org/policies --rev main --path maat/base.toml` resolves the branch or tag to a commit, fetches the file and prints this entry. When loading, MAAT uses a cached copy whose digest matches, or fetches the pinned commit with `git` and verifies the digest; any mismatch, a branch instead of a commit, or an unreachable source is an error. New commits in the package repository change nothing until the pin changes, and the change of pin is reviewed like any other policy change. A package can extend only other pinned packages. The cache lives in `MAAT_CACHE_DIR`, `XDG_CACHE_HOME/maat`, `LOCALAPPDATA\maat` or `~/.cache/maat`, and works offline ([ADR-0022](adr/0022-pinned-policy-packages.md)).
+
 ## Resolution
 
 1. A rule is defined the first time it appears; it must end up with a `plugin` and a `requirement`.
@@ -84,5 +96,4 @@ With `--base`, the gate reports protected changes since the merge base: removed 
 ## Not implemented yet
 
 - Path-level overrides of a rule's level (exceptions cover the common case).
-- Shared packages pinned by digest outside the repository.
 - Rego (embedded OPA) for complex rules.

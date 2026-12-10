@@ -6,6 +6,7 @@ pub mod gate;
 mod hash;
 pub mod host;
 pub mod init;
+pub mod packages;
 pub mod protect;
 pub mod routine;
 pub mod sandbox;

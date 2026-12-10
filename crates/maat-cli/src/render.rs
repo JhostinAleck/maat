@@ -446,3 +446,14 @@ pub fn routine(report: &RoutineReport) -> String {
     }
     out
 }
+
+pub fn package(pkg: &maat_engine::policy::PackageRef) -> String {
+    let quote = |s: &str| serde_json::to_string(s).unwrap_or_default();
+    format!(
+        "extends = [{{ git = {}, rev = {}, path = {}, sha256 = {} }}]\n",
+        quote(&pkg.git),
+        quote(&pkg.rev),
+        quote(&pkg.path),
+        quote(&pkg.sha256)
+    )
+}

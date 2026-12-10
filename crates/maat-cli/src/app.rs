@@ -220,6 +220,17 @@ enum PolicyCommand {
         #[arg(long)]
         base: String,
     },
+    #[command(
+        about = "Pin a shared policy package: print the `extends` entry with its commit and sha256"
+    )]
+    Pin {
+        #[arg(long, help = "Git repository that holds the policy package")]
+        git: String,
+        #[arg(long, default_value = "HEAD", help = "Branch, tag or commit to pin")]
+        rev: String,
+        #[arg(long, help = "Path of the policy file inside the repository")]
+        path: String,
+    },
 }
 
 pub fn main() -> ExitCode {
@@ -403,6 +414,11 @@ fn run_gate(
 }
 
 fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> {
+    if let PolicyCommand::Pin { git, rev, path } = &command {
+        let pinned = maat_engine::packages::pin(git, rev, path)?;
+        emit(format, &pinned, render::package)?;
+        return Ok(EXIT_OK);
+    }
     let workspace = Workspace::discover(dir)?;
     let today = today();
     let head = workspace.load_policy(today)?;
@@ -421,6 +437,7 @@ fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> 
                 EXIT_REQUIRE_APPROVAL
             })
         }
+        PolicyCommand::Pin { .. } => Ok(EXIT_OK),
     }
 }
 

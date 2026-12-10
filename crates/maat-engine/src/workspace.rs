@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use maat_policy::{Date, Layer, ResolvedPolicy, parse, resolve};
+use maat_policy::{Date, Extends, Layer, PackageRef, ResolvedPolicy, parse, resolve};
 
 use crate::error::{EngineError, io};
 
@@ -79,9 +79,14 @@ impl Loader<'_, '_> {
         self.stack.push(rel.to_owned());
         let base = Path::new(rel).parent().unwrap_or_else(|| Path::new(""));
         for parent in &document.extends {
-            let target = normalize(&base.join(parent))
-                .ok_or_else(|| EngineError::OutsideRepository(parent.clone()))?;
-            self.load(&target)?;
+            match parent {
+                Extends::File(file) => {
+                    let target = normalize(&base.join(file))
+                        .ok_or_else(|| EngineError::OutsideRepository(file.clone()))?;
+                    self.load(&target)?;
+                }
+                Extends::Package(pkg) => self.load_package(pkg)?,
+            }
         }
         self.stack.pop();
         self.loaded.insert(rel.to_owned());
@@ -89,6 +94,39 @@ impl Loader<'_, '_> {
             source: rel.to_owned(),
             document,
         });
+        Ok(())
+    }
+}
+
+impl Loader<'_, '_> {
+    fn load_package(&mut self, pkg: &PackageRef) -> Result<(), EngineError> {
+        let key = format!("package:{}", pkg.sha256);
+        if self.stack.contains(&key) {
+            return Err(EngineError::ExtendsCycle(pkg.source()));
+        }
+        if self.loaded.contains(&key) {
+            return Ok(());
+        }
+        let source = pkg.source();
+        let text = crate::packages::load(pkg)?;
+        let document = parse(&source, &text)?;
+        self.stack.push(key.clone());
+        for parent in &document.extends {
+            match parent {
+                Extends::Package(inner) => self.load_package(inner)?,
+                Extends::File(file) => {
+                    return Err(EngineError::Package {
+                        package: source,
+                        message: format!(
+                            "a package can extend only pinned packages, not the file `{file}`"
+                        ),
+                    });
+                }
+            }
+        }
+        self.stack.pop();
+        self.loaded.insert(key);
+        self.layers.push(Layer { source, document });
         Ok(())
     }
 }

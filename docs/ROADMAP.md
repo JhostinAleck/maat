@@ -75,6 +75,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - Plugins run confined by default (`sandbox-exec` on macOS, Landlock on Linux): no home directory, no other processes, no network, writes only to a private temporary directory; running without isolation is a visible policy decision recorded in evidence ([ADR-0021](adr/0021-plugin-isolation.md)).
 
+## 8. Shared policy packages (done)
+
+- `extends` accepts packages from other git repositories pinned by commit and sha256, cached and verified on every load; `maat policy pin` writes the entry ([ADR-0022](adr/0022-pinned-policy-packages.md)).
+
 ## Later
 
-Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, digest-pinned policy packages, reproducible builds and editing from the UI.
+Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, reproducible builds and editing from the UI.

@@ -1,0 +1,17 @@
+version = 1
+id = "policy.packages"
+title = "Pin shared policy packages"
+description = "Extends policies from other git repositories pinned by commit and sha256, verified on every load and cached for offline use."
+owner = "maat-core"
+risk = "critical"
+actors = ["ci", "developer"]
+
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-engine/src/packages.rs", "docs/adr/0022-pinned-policy-packages.md"]
+tests = ["crates/maat-cli/tests/loop.rs"]
+contains = [
+  { path = "crates/maat-engine/src/packages.rs", text = "pub fn pin" },
+  { path = "crates/maat-cli/tests/loop.rs", text = "fn shared_policies_are_pinned_by_commit_and_digest" },
+]
