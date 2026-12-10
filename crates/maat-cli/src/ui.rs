@@ -261,7 +261,7 @@ fn asset(path: &str, token: Option<&str>) -> Reply {
         (None, None) if wanted == "index.html" => Reply {
             status: 200,
             content_type: "text/html; charset=utf-8",
-            body: FALLBACK.as_bytes().to_vec(),
+            body: with_token(FALLBACK.as_bytes(), token),
         },
         (None, _) => Reply::error(404, "not found"),
     }
