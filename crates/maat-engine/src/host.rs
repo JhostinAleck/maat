@@ -141,6 +141,50 @@ fn prepare(
     Ok((command, assumption))
 }
 
+pub const WASM_ASSUMPTION: &str = "the plugin ran as WebAssembly with read-only access to the repository and no network, environment or other files";
+const FUEL_PER_MS: u64 = 250_000;
+
+fn run_wasm(
+    root: &Path,
+    spec: &PluginSpec,
+    module: &str,
+    request: &VerifyRequest,
+) -> Result<VerifyResponse, String> {
+    let inside = Path::new(module).components().all(|c| {
+        matches!(
+            c,
+            std::path::Component::Normal(_) | std::path::Component::CurDir
+        )
+    });
+    if !inside {
+        return Err(format!(
+            "WebAssembly module `{module}` must be inside the repository"
+        ));
+    }
+    let mut guest = request.clone();
+    maat_wasm::GUEST_ROOT.clone_into(&mut guest.root);
+    let input = serde_json::to_vec(&guest).map_err(|e| e.to_string())?;
+    let fuel = spec
+        .timeout_ms
+        .unwrap_or(DEFAULT_TIMEOUT_MS)
+        .saturating_mul(FUEL_PER_MS);
+    let finished = maat_wasm::run(&root.join(module), root, &input, fuel)?;
+    if finished.exit_code != 0 {
+        let detail = String::from_utf8_lossy(&finished.stderr).trim().to_owned();
+        return Err(format!("exited with code {}: {detail}", finished.exit_code));
+    }
+    let mut response: VerifyResponse =
+        serde_json::from_slice(&finished.stdout).map_err(|e| format!("invalid response: {e}"))?;
+    if response.protocol != PROTOCOL_VERSION {
+        return Err(format!(
+            "speaks protocol {}; expected {PROTOCOL_VERSION}",
+            response.protocol
+        ));
+    }
+    response.scope.assumptions.push(WASM_ASSUMPTION.to_owned());
+    Ok(response)
+}
+
 pub fn run_plugin(
     root: &Path,
     spec: &PluginSpec,
@@ -151,6 +195,9 @@ pub fn run_plugin(
         .command
         .split_first()
         .ok_or("plugin command is empty")?;
+    if Path::new(name).extension().is_some_and(|e| e == "wasm") {
+        return run_wasm(root, spec, name, request);
+    }
     let input = serde_json::to_vec(request).map_err(|e| e.to_string())?;
     let tmp = PrivateTmp::create()?;
     let (mut command, mut assumption) = prepare(root, spec, name, args, maat_exe, &tmp)?;

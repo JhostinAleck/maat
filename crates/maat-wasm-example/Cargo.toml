@@ -1,0 +1,17 @@
+[package]
+name = "maat-wasm-example"
+description = "Example MAAT plugin compiled to WebAssembly (wasm32-wasip1): Markdown files must start with a heading."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+maat-domain.workspace = true
+maat-protocol.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

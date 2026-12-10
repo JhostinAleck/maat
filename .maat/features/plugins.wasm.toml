@@ -1,0 +1,14 @@
+version = 1
+id = "plugins.wasm"
+title = "Run WebAssembly plugins"
+description = "Plugins compiled to WebAssembly run in an interpreter with read-only access to the repository and nothing else, on every platform."
+owner = "maat-core"
+risk = "critical"
+actors = ["agent", "ci", "developer"]
+
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-wasm/src/lib.rs", "crates/maat-wasm-example/src/main.rs", "docs/adr/0024-webassembly-plugins.md"]
+tests = ["crates/maat-cli/tests/wasm.rs", "crates/maat-wasm/tests/limits.rs"]
+contains = [{ path = "crates/maat-cli/tests/wasm.rs", text = "fn webassembly_plugins_verify_with_read_only_access_and_nothing_else" }]

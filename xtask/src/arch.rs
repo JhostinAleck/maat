@@ -45,6 +45,11 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     ("maat-domain", &["serde", "schemars", "thiserror"]),
+    ("maat-wasm", &["wasmi", "wasmi_wasi", "wiggle"]),
+    (
+        "maat-wasm-example",
+        &["maat-domain", "maat-protocol", "serde_json"],
+    ),
     (
         "maat-trust",
         &["maat-domain", "serde", "schemars", "thiserror"],
@@ -98,6 +103,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "maat-features",
             "maat-machines",
             "maat-routines",
+            "maat-wasm",
             "serde",
             "serde_json",
             "schemars",

@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+maat-wasm.workspace = true
 maat-domain.workspace = true
 maat-trust.workspace = true
 maat-policy.workspace = true

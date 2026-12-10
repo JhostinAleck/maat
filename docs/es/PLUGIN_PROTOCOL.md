@@ -68,9 +68,21 @@ Dentro del sandbox, un plugin puede leer el repositorio, el binario `maat`, los 
 |---|---|
 | macOS | `sandbox-exec` con un perfil generado; además oculta los demás procesos y niega los servicios del llavero. |
 | Linux | Landlock (ABI v4, kernel 6.7 o posterior) aplicado por `maat sandbox exec` antes de ejecutar el plugin; de `/proc` solo es visible el propio proceso del plugin. Un kernel que no puede aplicarlo por completo cuenta como no disponible. |
-| Windows | No disponible. |
+| Windows | No disponible para plugins nativos; usa un plugin WebAssembly. |
 
 Límites: en macOS el perfil permite todo lo que no está listado (incluida la comunicación entre procesos); en Linux, Landlock restringe TCP pero no UDP. ([ADR-0021](adr/0021-plugin-isolation.md))
+
+## Plugins WebAssembly
+
+Un plugin cuyo `command` empieza con un archivo `.wasm` dentro del repositorio corre en el intérprete WebAssembly propio de MAAT (wasmi con WASI preview 1), en todas las plataformas:
+
+```toml
+[plugins.markdown]
+command = ["plugins/markdown.wasm"]
+timeout_ms = 30000
+```
+
+El módulo lee el `VerifyRequest` por stdin y escribe el `VerifyResponse` por stdout, como cualquier plugin. Ve el repositorio en solo lectura en `/repo` (el `root` de la petición), y nada más: ni otros archivos, ni red, ni variables de entorno, ni escritura, borrado o renombrado. La ejecución está acotada por un combustible derivado de `timeout_ms` y por 512 MiB de memoria; quedarse sin combustible es un `error`. La evidencia registra la suposición de que el plugin corrió como WebAssembly. `crates/maat-wasm-example` es un plugin escrito en Rust y compilado con `cargo build --target wasm32-wasip1`; las pruebas de MAAT lo compilan y demuestran que no puede escapar ([ADR-0024](adr/0024-webassembly-plugins.md)).
 
 ## Versionado
 

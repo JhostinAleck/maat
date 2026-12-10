@@ -20,6 +20,7 @@ maat-engine = { path = "crates/maat-engine" }
 maat-plugin-architecture = { path = "crates/maat-plugin-architecture" }
 maat-features = { path = "crates/maat-features" }
 maat-plugin-command = { path = "crates/maat-plugin-command" }
+maat-wasm = { path = "crates/maat-wasm" }
 maat-mcp = { path = "crates/maat-mcp" }
 maat-machines = { path = "crates/maat-machines" }
 maat-routines = { path = "crates/maat-routines" }

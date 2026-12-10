@@ -83,6 +83,14 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - `cargo xtask release` compila con rutas reasignadas e imprime el sha256; `cargo xtask repro` demuestra que dos compilaciones desde rutas distintas son idénticas, cada semana en el Mac mini y en el workflow `reproducible` ([ADR-0023](adr/0023-reproducible-builds.md)).
 
+## 10. Verificación formal, en ejecución e interactiva (hecho)
+
+- TLA+: `maat machine export` escribe un módulo y una configuración de TLC; la CI exige que TLC encuentre exactamente los estados de MAAT y atrape los prohibidos.
+- Z3: el plugin `smt` demuestra propiedades SMT-LIB2 y reporta el modelo del solver como contraejemplo.
+- OpenTelemetry: `spanSink` registra las transiciones como eventos de spans, y el plugin `conformance` verifica exportaciones OTLP/JSON contra el modelo con evidencia `runtime_observed`.
+- Edición en la UI: `maat ui --edit` cambia el nivel de las reglas y agrega excepciones con una vista previa de los debilitamientos, detrás de un token por sesión.
+- Plugins WebAssembly: corren en wasmi con WASI, con el repositorio en solo lectura y nada más, en todas las plataformas ([ADR-0024](adr/0024-webassembly-plugins.md)).
+
 ## Más adelante
 
-Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada y edición desde la UI.
+Evidencia firmada, adaptadores para Lean y Alloy, y una interfaz de componentes WASI preview 2 para los plugins.
