@@ -1,4 +1,5 @@
 pub mod conformance;
+pub mod smt;
 
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -33,6 +34,23 @@ pub fn diagnostic(severity: Severity, message: String) -> Diagnostic {
         location: None,
         help: None,
         fingerprint: None,
+    }
+}
+
+pub fn respond_with(
+    outcome: Outcome,
+    assurance: Assurance,
+    scope: Scope,
+    diagnostics: Vec<Diagnostic>,
+) -> VerifyResponse {
+    VerifyResponse {
+        protocol: PROTOCOL_VERSION,
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        engine: None,
+        outcome,
+        assurance,
+        scope,
+        diagnostics,
     }
 }
 
@@ -120,6 +138,7 @@ pub struct Finished {
     pub success: bool,
     pub code: String,
     pub tail: String,
+    pub stdout: String,
 }
 
 pub fn execute(run: &Run<'_>) -> Result<Finished, String> {
@@ -166,6 +185,7 @@ pub fn execute(run: &Run<'_>) -> Result<Finished, String> {
         success: status.success(),
         code,
         tail: tail(&stdout, &stderr),
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
     })
 }
 

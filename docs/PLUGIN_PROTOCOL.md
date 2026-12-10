@@ -89,6 +89,30 @@ Configuration of `maat plugin exec architecture`:
 
 It parses `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files with oxc, respects `.gitignore`, and checks static imports, re-exports and literal dynamic imports. Relative specifiers resolve to files, including `.js` → `.ts` and `index` files. Files that do not parse make the result `unknown`. Not supported yet: `require()`, and path aliases from `tsconfig.json`.
 
+## The smt plugin
+
+`maat plugin exec smt` runs SMT-LIB2 files with a solver and requires every `(check-sat)` to return the expected answer, recording `proven` evidence:
+
+```toml
+[plugins.smt]
+command = ["maat", "plugin", "exec", "smt"]
+isolation = "sandbox_if_available"
+
+[rules."proofs.discount"]
+plugin = "smt"
+requirement = "mandatory"
+config = { files = ["proofs"] }
+```
+
+| Key | Meaning |
+|---|---|
+| `files` | `.smt2` files or directories searched recursively for them, relative to the repository. |
+| `solver` | Solver command; the file path is appended. Default `["z3", "-smt2", "-model"]`. |
+| `expect` | `unsat` (default: the negated property has no solution, so it holds) or `sat` (a scenario must be possible). |
+| `timeout_ms` | Per file; default 120 s. |
+
+An unexpected `sat` fails with the solver's model as the counterexample. `unknown` makes the result `unknown`; a solver error, an unsupported command, no answer, or a path outside the repository make it `error`. `examples/layered-app/proofs/discount.smt2` proves that a discount of at most half the subtotal never makes a total negative; MAAT's nightly routine checks it.
+
 ## The command plugin
 
 `maat plugin exec command` runs a declared command, typically a test suite, and records `tested` evidence:

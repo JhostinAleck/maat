@@ -89,6 +89,30 @@ Configuración de `maat plugin exec architecture`:
 
 Analiza archivos `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` y `.cjs` con oxc, respeta `.gitignore` y verifica importaciones estáticas, reexportaciones e importaciones dinámicas literales. Los especificadores relativos se resuelven a archivos, incluidos `.js` → `.ts` y archivos `index`. Los archivos que no se pueden analizar hacen que el resultado sea `unknown`. Aún no soportado: `require()` y los alias de rutas de `tsconfig.json`.
 
+## El plugin smt
+
+`maat plugin exec smt` ejecuta archivos SMT-LIB2 con un solver y exige que cada `(check-sat)` devuelva la respuesta esperada, registrando evidencia `proven`:
+
+```toml
+[plugins.smt]
+command = ["maat", "plugin", "exec", "smt"]
+isolation = "sandbox_if_available"
+
+[rules."proofs.discount"]
+plugin = "smt"
+requirement = "mandatory"
+config = { files = ["proofs"] }
+```
+
+| Clave | Significado |
+|---|---|
+| `files` | Archivos `.smt2` o directorios donde buscarlos recursivamente, relativos al repositorio. |
+| `solver` | Comando del solver; se le agrega la ruta del archivo. Por defecto `["z3", "-smt2", "-model"]`. |
+| `expect` | `unsat` (por defecto: la propiedad negada no tiene solución, así que se cumple) o `sat` (un escenario debe ser posible). |
+| `timeout_ms` | Por archivo; por defecto 120 s. |
+
+Un `sat` inesperado falla con el modelo del solver como contraejemplo. `unknown` hace que el resultado sea `unknown`; un error del solver, un comando no soportado, la ausencia de respuesta o una ruta fuera del repositorio lo hacen `error`. `examples/layered-app/proofs/discount.smt2` demuestra que un descuento de como máximo la mitad del subtotal nunca deja un total negativo; la rutina nocturna de MAAT lo verifica.
+
 ## El plugin command
 
 `maat plugin exec command` ejecuta un comando declarado, normalmente una suite de pruebas, y registra evidencia `tested`:

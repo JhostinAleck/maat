@@ -44,6 +44,11 @@ jobs:
         run: |
           pnpm --dir packages/maat-playwright install --frozen-lockfile
           pnpm --dir packages/maat-playwright exec playwright install --with-deps chromium
+      - name: Z3 for the smt plugin tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends z3
+          echo "MAAT_REQUIRE_Z3=1" >> "$GITHUB_ENV"
       - name: TLC for the TLA+ export test
         if: runner.os == 'Linux'
         run: |

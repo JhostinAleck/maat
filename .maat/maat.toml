@@ -74,6 +74,16 @@ requirement = "recommended"
 locked = true
 config = { run = ["node", "scripts/routines/audit-main.mjs"], timeout_ms = 120000 }
 
+[plugins.smt]
+command = ["maat", "plugin", "exec", "smt"]
+isolation = "sandbox_if_available"
+
+[rules."proofs.examples"]
+plugin = "smt"
+requirement = "recommended"
+locked = true
+config = { files = ["examples/layered-app/proofs"] }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -110,7 +120,7 @@ require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui
 "merge.before" = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui", "tests.playwright-package", "conformance.order-demo"]
 
 [routines.nightly]
-rules = ["fuzz.properties", "fuzz.xstate-differential", "conformance.order-demo", "audit.main-gated"]
+rules = ["fuzz.properties", "fuzz.xstate-differential", "conformance.order-demo", "audit.main-gated", "proofs.examples"]
 max_attempts = 2
 cooldown_minutes = 1440
 dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
