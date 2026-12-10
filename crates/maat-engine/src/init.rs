@@ -8,6 +8,7 @@ pub const TEMPLATE: &str = r#"version = 1
 
 [plugins.architecture]
 command = ["maat", "plugin", "exec", "architecture"]
+isolation = "sandbox_if_available"
 
 [rules."architecture.layers"]
 plugin = "architecture"

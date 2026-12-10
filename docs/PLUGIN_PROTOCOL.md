@@ -12,7 +12,7 @@ Alternatives considered:
 
 | Mechanism | For | Against |
 |---|---|---|
-| Subprocess + JSON (chosen) | Any language; reuses existing tools; simple | Startup cost per call; isolation left to the OS |
+| Subprocess + JSON (chosen) | Any language; reuses existing tools; simple | Startup cost per call; isolation relies on OS sandboxes |
 | Persistent JSON-RPC | No startup cost; streaming | More complex lifecycle and concurrency |
 | WASM (component model) | Real isolation and fine-grained permissions | Few verification tools compile to WASM; young ecosystem |
 | Dynamic libraries | Fast | No isolation; fragile ABI |
@@ -42,6 +42,35 @@ A command that starts with `maat` runs the currently executing binary. A command
 - Stdout capped at 16 MiB, stderr at 64 KiB.
 - Failure to start, a non-zero exit code, invalid JSON, a protocol mismatch or a timeout produce `outcome: error`, never `passed`.
 - Rules run in parallel; results are reported in rule order.
+
+## Isolation
+
+Every plugin declares how it is confined:
+
+```toml
+[plugins.lint]
+command = ["tools/lint-plugin"]
+isolation = "sandbox"
+read = ["~/.config/lint"]
+write = ["target/lint"]
+network = false
+```
+
+| `isolation` | Meaning |
+|---|---|
+| `sandbox` (default) | Confined; if the platform cannot confine it, the result is `error`. |
+| `sandbox_if_available` | Confined where possible; otherwise it runs and the evidence records the assumption `the plugin ran without isolation`. |
+| `none` | Not confined; the evidence records it. For plugins that run whole toolchains, such as `command` and `conformance`. |
+
+Inside the sandbox a plugin can read the repository, the `maat` binary, system directories and the paths in `read`; it can write only to a private temporary directory, created for each run and exposed as `TMPDIR`, `TMP` and `TEMP`, and to the paths in `write`; it cannot use the network unless `network = true`. The home directory, `/Users` and `/Volumes` are hidden except what is declared. Relative paths are relative to the repository and `~/` to the home directory. Plugin definitions are immutable across layers and changing one is a policy weakening, so loosening isolation needs approval.
+
+| Platform | Mechanism |
+|---|---|
+| macOS | `sandbox-exec` with a generated profile; it also hides other processes and denies the keychain services. |
+| Linux | Landlock (ABI v4, kernel 6.7 or later) applied by `maat sandbox exec` before it runs the plugin; of `/proc`, only the plugin's own process is visible. A kernel that cannot enforce it fully counts as unavailable. |
+| Windows | Not available. |
+
+Limits: on macOS the profile allows everything not listed (inter-process communication included); on Linux, Landlock restricts TCP but not UDP. ([ADR-0021](adr/0021-plugin-isolation.md))
 
 ## Versioning
 

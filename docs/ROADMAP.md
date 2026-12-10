@@ -71,6 +71,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - `[[protected]]` paths: weakening tests, assertions, fixtures or verifier configuration requires an approval separate from policy approval, also enforced on MAAT itself ([ADR-0020](adr/0020-protected-verification.md)).
 
+## 7. Plugin isolation (done)
+
+- Plugins run confined by default (`sandbox-exec` on macOS, Landlock on Linux): no home directory, no other processes, no network, writes only to a private temporary directory; running without isolation is a visible policy decision recorded in evidence ([ADR-0021](adr/0021-plugin-isolation.md)).
+
 ## Later
 
 Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, digest-pinned policy packages, reproducible builds and editing from the UI.

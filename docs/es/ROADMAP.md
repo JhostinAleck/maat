@@ -71,6 +71,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - Rutas `[[protected]]`: debilitar pruebas, aserciones, fixtures o la configuración de los verificadores requiere una aprobación distinta de la de política, también aplicada al propio MAAT ([ADR-0020](adr/0020-protected-verification.md)).
 
+## 7. Aislamiento de plugins (hecho)
+
+- Los plugins corren confinados por defecto (`sandbox-exec` en macOS, Landlock en Linux): sin directorio home, sin otros procesos, sin red y escribiendo solo en un directorio temporal privado; correr sin aislamiento es una decisión visible de la política que queda registrada en la evidencia ([ADR-0021](adr/0021-plugin-isolation.md)).
+
 ## Más adelante
 
 Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, builds reproducibles y edición desde la UI.

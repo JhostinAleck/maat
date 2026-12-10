@@ -107,14 +107,21 @@ fn ci() -> Result<()> {
         "-D",
         "warnings",
     ])?;
+    let mut others = Vec::new();
     if !cfg!(windows) {
+        others.push("x86_64-pc-windows-msvc");
+    }
+    if !cfg!(target_os = "linux") {
+        others.push("x86_64-unknown-linux-gnu");
+    }
+    for target in others {
         cargo(&[
             "clippy",
             "--workspace",
             "--all-targets",
             "--locked",
             "--target",
-            "x86_64-pc-windows-msvc",
+            target,
             "--",
             "-D",
             "warnings",

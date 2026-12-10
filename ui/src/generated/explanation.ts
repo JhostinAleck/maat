@@ -24,6 +24,7 @@ export type Subject =
       kind: "working_tree";
     };
 export type PluginId = string;
+export type Isolation = "sandbox" | "sandbox_if_available" | "none";
 export type Date = string;
 export type Requirement = "recommended" | "mandatory";
 
@@ -103,7 +104,11 @@ export interface Origin {
 export interface PluginSpec {
   command: [string, ...string[]];
   env?: string[];
+  isolation?: Isolation;
+  network?: boolean;
+  read?: string[];
   timeout_ms?: number | null;
+  write?: string[];
 }
 export interface ResolvedRule {
   config: unknown;

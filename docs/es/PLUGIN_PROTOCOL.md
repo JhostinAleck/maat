@@ -12,7 +12,7 @@ Alternativas consideradas:
 
 | Mecanismo | A favor | En contra |
 |---|---|---|
-| Subproceso + JSON (elegido) | Cualquier lenguaje; reutiliza herramientas existentes; simple | Costo de arranque por llamada; el aislamiento queda en manos del SO |
+| Subproceso + JSON (elegido) | Cualquier lenguaje; reutiliza herramientas existentes; simple | Costo de arranque por llamada; el aislamiento depende de los sandboxes del SO |
 | JSON-RPC persistente | Sin costo de arranque; streaming | Ciclo de vida y concurrencia más complejos |
 | WASM (component model) | Aislamiento real y permisos de grano fino | Pocas herramientas de verificación compilan a WASM; ecosistema joven |
 | Bibliotecas dinámicas | Rápidas | Sin aislamiento; ABI frágil |
@@ -42,6 +42,35 @@ Un comando que empieza con `maat` ejecuta el binario que se está ejecutando en 
 - Stdout limitado a 16 MiB, stderr a 64 KiB.
 - Un fallo al iniciar, un código de salida distinto de cero, JSON inválido, una discrepancia de protocolo o un timeout producen `outcome: error`, nunca `passed`.
 - Las reglas se ejecutan en paralelo; los resultados se reportan en el orden de las reglas.
+
+## Aislamiento
+
+Cada plugin declara cómo se confina:
+
+```toml
+[plugins.lint]
+command = ["tools/lint-plugin"]
+isolation = "sandbox"
+read = ["~/.config/lint"]
+write = ["target/lint"]
+network = false
+```
+
+| `isolation` | Significado |
+|---|---|
+| `sandbox` (por defecto) | Confinado; si la plataforma no puede confinarlo, el resultado es `error`. |
+| `sandbox_if_available` | Confinado donde sea posible; si no, se ejecuta y la evidencia registra la suposición `the plugin ran without isolation`. |
+| `none` | Sin confinar; la evidencia lo registra. Para plugins que ejecutan toolchains completas, como `command` y `conformance`. |
+
+Dentro del sandbox, un plugin puede leer el repositorio, el binario `maat`, los directorios del sistema y las rutas de `read`; solo puede escribir en un directorio temporal privado, creado en cada ejecución y expuesto como `TMPDIR`, `TMP` y `TEMP`, y en las rutas de `write`; no puede usar la red salvo con `network = true`. El directorio home, `/Users` y `/Volumes` quedan ocultos salvo lo declarado. Las rutas relativas son relativas al repositorio y `~/` al directorio home. Las definiciones de plugins son inmutables entre capas y cambiar una es un debilitamiento de la política, así que relajar el aislamiento necesita aprobación.
+
+| Plataforma | Mecanismo |
+|---|---|
+| macOS | `sandbox-exec` con un perfil generado; además oculta los demás procesos y niega los servicios del llavero. |
+| Linux | Landlock (ABI v4, kernel 6.7 o posterior) aplicado por `maat sandbox exec` antes de ejecutar el plugin; de `/proc` solo es visible el propio proceso del plugin. Un kernel que no puede aplicarlo por completo cuenta como no disponible. |
+| Windows | No disponible. |
+
+Límites: en macOS el perfil permite todo lo que no está listado (incluida la comunicación entre procesos); en Linux, Landlock restringe TCP pero no UDP. ([ADR-0021](adr/0021-plugin-isolation.md))
 
 ## Versionado
 

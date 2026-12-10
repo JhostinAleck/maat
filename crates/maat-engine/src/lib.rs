@@ -8,6 +8,7 @@ pub mod host;
 pub mod init;
 pub mod protect;
 pub mod routine;
+pub mod sandbox;
 pub mod sarif;
 pub mod store;
 pub mod subject;

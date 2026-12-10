@@ -1,0 +1,17 @@
+version = 1
+id = "plugins.isolation"
+title = "Run plugins confined"
+description = "Plugins run in an OS sandbox without the home directory, other processes or the network, unless policy accepts otherwise."
+owner = "maat-core"
+risk = "critical"
+actors = ["agent", "ci", "developer"]
+
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-engine/src/sandbox.rs", "crates/maat-cli/src/sandbox.rs", "docs/adr/0021-plugin-isolation.md"]
+tests = ["crates/maat-cli/tests/sandbox.rs"]
+contains = [
+  { path = "crates/maat-engine/src/sandbox.rs", text = "pub fn macos_profile" },
+  { path = "crates/maat-cli/tests/sandbox.rs", text = "fn a_sandboxed_plugin_cannot_read_home_write_the_repository_or_use_the_network" },
+]

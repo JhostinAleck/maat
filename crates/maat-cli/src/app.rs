@@ -94,6 +94,8 @@ enum Command {
     Policy(PolicyCommand),
     #[command(subcommand, hide = true)]
     Plugin(PluginCommand),
+    #[command(subcommand, hide = true)]
+    Sandbox(SandboxCommand),
     #[command(about = "Print the JSON Schema of a MAAT document")]
     Schema {
         #[arg(value_parser = clap::builder::PossibleValuesParser::new(schema::NAMES))]
@@ -147,6 +149,23 @@ enum PluginCommand {
     Exec {
         #[arg(value_parser = ["architecture", "command", "conformance", "features", "machines"])]
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SandboxCommand {
+    #[command(about = "Confine this process with Landlock, then run a plugin command (Linux)")]
+    Exec {
+        #[arg(long)]
+        read: Vec<std::path::PathBuf>,
+        #[arg(long)]
+        write: Vec<std::path::PathBuf>,
+        #[arg(long)]
+        network: bool,
+        #[arg(long)]
+        required: bool,
+        #[arg(last = true, required = true)]
+        command: Vec<std::ffi::OsString>,
     },
 }
 
@@ -274,20 +293,7 @@ fn run(cli: Cli) -> Result<u8> {
             })?;
             Ok(EXIT_OK)
         }
-        Command::Gate(GateCommand::Evaluate {
-            gate,
-            base,
-            policy_changes_approved,
-            verification_changes_approved,
-            fresh,
-        }) => {
-            let gate = GateId::new(gate)?;
-            let approvals = Approvals {
-                policy: policy_changes_approved,
-                verification: verification_changes_approved,
-            };
-            run_gate(&dir, &gate, base.as_deref(), approvals, fresh, format)
-        }
+        Command::Gate(command) => run_gate_command(&dir, command, format),
         Command::Policy(command) => run_policy(&dir, command, format),
         Command::Explain { rule } => {
             let workspace = Workspace::discover(&dir)?;
@@ -299,6 +305,13 @@ fn run(cli: Cli) -> Result<u8> {
             Ok(EXIT_OK)
         }
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
+        Command::Sandbox(SandboxCommand::Exec {
+            read,
+            write,
+            network,
+            required,
+            command,
+        }) => crate::sandbox::exec(&read, &write, network, required, &command),
         Command::Feature(command) => run_feature(&dir, command, format),
         Command::Machine(command) => run_machine(&dir, &command, format),
         Command::Routine(RoutineCommand::Run {
@@ -336,6 +349,25 @@ fn run(cli: Cli) -> Result<u8> {
 struct Approvals {
     policy: bool,
     verification: bool,
+}
+
+fn run_gate_command(dir: &Path, command: GateCommand, format: Format) -> Result<u8> {
+    match command {
+        GateCommand::Evaluate {
+            gate,
+            base,
+            policy_changes_approved,
+            verification_changes_approved,
+            fresh,
+        } => {
+            let gate = GateId::new(gate)?;
+            let approvals = Approvals {
+                policy: policy_changes_approved,
+                verification: verification_changes_approved,
+            };
+            run_gate(dir, &gate, base.as_deref(), approvals, fresh, format)
+        }
+    }
 }
 
 fn run_gate(

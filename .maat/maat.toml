@@ -3,13 +3,16 @@ id = "maat.self"
 
 [plugins.architecture]
 command = ["maat", "plugin", "exec", "architecture"]
+isolation = "sandbox_if_available"
 timeout_ms = 60000
 
 [plugins.features]
 command = ["maat", "plugin", "exec", "features"]
+isolation = "sandbox_if_available"
 
 [plugins.command]
 command = ["maat", "plugin", "exec", "command"]
+isolation = "none"
 timeout_ms = 5700000
 
 [rules."tests.rust"]
@@ -26,6 +29,7 @@ config = { run = ["pnpm", "test"], cwd = "ui", timeout_ms = 600000 }
 
 [plugins.conformance]
 command = ["maat", "plugin", "exec", "conformance"]
+isolation = "none"
 timeout_ms = 1800000
 
 [rules."tests.playwright-package"]

@@ -3,6 +3,7 @@ extends = ["policies/organization.toml"]
 
 [plugins.machines]
 command = ["maat", "plugin", "exec", "machines"]
+isolation = "sandbox_if_available"
 
 [rules."machines.order"]
 plugin = "machines"

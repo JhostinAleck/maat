@@ -1,11 +1,14 @@
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use maat_policy::PluginSpec;
 use maat_protocol::{PROTOCOL_VERSION, VerifyRequest, VerifyResponse};
+
+use crate::sandbox::{self, Launch, UNAVAILABLE_MARKER};
 
 pub const DEFAULT_TIMEOUT_MS: u64 = 60_000;
 const MAX_STDOUT: u64 = 16 * 1024 * 1024;
@@ -66,6 +69,78 @@ fn program(root: &Path, name: &str, maat_exe: Option<&Path>) -> std::path::PathB
     }
 }
 
+struct PrivateTmp(PathBuf);
+
+impl PrivateTmp {
+    fn create() -> Result<Self, String> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!(
+            "maat-plugin-{}-{}-{nanos}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+        Ok(Self(dir))
+    }
+}
+
+impl Drop for PrivateTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn prepare(
+    root: &Path,
+    spec: &PluginSpec,
+    name: &str,
+    args: &[String],
+    maat_exe: Option<&Path>,
+    tmp: &PrivateTmp,
+) -> Result<(Command, Option<String>), String> {
+    let named = program(root, name, maat_exe);
+    let target = if cfg!(unix) {
+        std::fs::canonicalize(&named).unwrap_or(named)
+    } else {
+        named
+    };
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let exe = maat_exe.filter(|_| name == "maat");
+    let confinement = sandbox::confinement(spec, root, exe, &tmp.0, home.as_deref());
+    let launch = sandbox::launch(
+        sandbox::platform(),
+        spec.isolation,
+        &confinement,
+        &target,
+        args,
+        maat_exe,
+    );
+    let (mut command, assumption) = match launch {
+        Launch::Direct { assumption } => {
+            let mut command = Command::new(&target);
+            command.args(args);
+            (command, assumption)
+        }
+        Launch::Wrapped { program, args } => {
+            let mut command = Command::new(program);
+            command.args(args);
+            (command, None)
+        }
+        Launch::Unavailable(message) => return Err(message),
+    };
+    command
+        .current_dir(root)
+        .env_clear()
+        .envs(plugin_env(spec, |name| std::env::var_os(name)))
+        .env("TMPDIR", &tmp.0)
+        .env("TMP", &tmp.0)
+        .env("TEMP", &tmp.0);
+    Ok((command, assumption))
+}
+
 pub fn run_plugin(
     root: &Path,
     spec: &PluginSpec,
@@ -77,12 +152,9 @@ pub fn run_plugin(
         .split_first()
         .ok_or("plugin command is empty")?;
     let input = serde_json::to_vec(request).map_err(|e| e.to_string())?;
-    let mut command = Command::new(program(root, name, maat_exe));
+    let tmp = PrivateTmp::create()?;
+    let (mut command, mut assumption) = prepare(root, spec, name, args, maat_exe, &tmp)?;
     command
-        .args(args)
-        .current_dir(root)
-        .env_clear()
-        .envs(plugin_env(spec, |name| std::env::var_os(name)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -127,6 +199,12 @@ pub fn run_plugin(
         .map_err(|_| "plugin stdout reader panicked".to_owned())?
         .map_err(|e| e.to_string())?;
     let stderr = err_reader.join().unwrap_or_default();
+    if let Some(reason) = String::from_utf8_lossy(&stderr)
+        .lines()
+        .find_map(|l| l.strip_prefix(UNAVAILABLE_MARKER))
+    {
+        assumption = Some(format!("the plugin ran without isolation:{reason}"));
+    }
 
     if !status.success() {
         let detail = String::from_utf8_lossy(&stderr).trim().to_owned();
@@ -135,8 +213,9 @@ pub fn run_plugin(
     if stdout.len() as u64 > MAX_STDOUT {
         return Err(format!("wrote more than {MAX_STDOUT} bytes to stdout"));
     }
-    let response: VerifyResponse =
+    let mut response: VerifyResponse =
         serde_json::from_slice(&stdout).map_err(|e| format!("invalid response: {e}"))?;
+    response.scope.assumptions.extend(assumption);
     if response.protocol != PROTOCOL_VERSION {
         return Err(format!(
             "speaks protocol {}; expected {PROTOCOL_VERSION}",
@@ -156,6 +235,10 @@ mod tests {
             command: vec!["x".into()],
             timeout_ms: None,
             env: vec!["CARGO_HOME".into(), "PATH".into()],
+            isolation: maat_policy::Isolation::Sandbox,
+            read: vec![],
+            write: vec![],
+            network: false,
         };
         let present = [
             "PATH",

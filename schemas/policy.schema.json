@@ -144,6 +144,14 @@
         "require"
       ]
     },
+    "Isolation": {
+      "type": "string",
+      "enum": [
+        "sandbox",
+        "sandbox_if_available",
+        "none"
+      ]
+    },
     "PluginId": {
       "type": "string",
       "maxLength": 128,
@@ -165,6 +173,18 @@
             "type": "string"
           }
         },
+        "isolation": {
+          "$ref": "#/$defs/Isolation"
+        },
+        "network": {
+          "type": "boolean"
+        },
+        "read": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "timeout_ms": {
           "type": [
             "integer",
@@ -172,6 +192,12 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "write": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,
