@@ -54,6 +54,10 @@ Los agentes también pueden tomar trabajo mediante la tool MCP `maat_findings`, 
 
 Un agente de launchd lo ejecuta una vez al día con prioridad baja (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), con las rutas propias de la máquina en el entorno del agente y no en el repositorio.
 
+### Auditoría de la rama
+
+La rutina nocturna incluye `audit.main-gated` (`scripts/routines/audit-main.mjs`): el commit más reciente de `main` con más de dos horas debe tener una ejecución exitosa del workflow `ci`. Las ejecuciones canceladas porque un push posterior las reemplazó no cuentan en su contra. Un push que se saltó o no pasó el gate de merge se convierte en un hallazgo, lo que importa cuando el host del repositorio no puede exigir el check antes del merge.
+
 ### Gesso
 
 `scripts/routines/gesso-dispatch.mjs` convierte las tareas en misiones de Gesso: una misión por hallazgo, creada en el primer despacho; los intentos siguientes, el escalamiento y la resolución se registran en esa misma misión mediante `GESSO_MISSION`. Cuando una ejecución deja de reproducir un hallazgo ya despachado, el comando de despacho recibe una única tarea `resolved`. Siempre ejecuta `gesso` desde su propio directorio y sin `GESSO_SESSION`, porque de lo contrario Gesso asocia las llamadas de la CLI a cualquier sesión de agente activa cuyo directorio coincida.

@@ -144,7 +144,11 @@ fn ci() -> Result<()> {
     pnpm_in(package, &["install", "--frozen-lockfile"], &[])?;
     pnpm_in(package, &["run", "check"], &[("MAAT_BIN", &maat)])?;
     pnpm_in(package, &["exec", "playwright", "install", "chromium"], &[])?;
-    node(&["--test", "scripts/routines/gesso-dispatch.test.mjs"])?;
+    node(&[
+        "--test",
+        "scripts/routines/gesso-dispatch.test.mjs",
+        "scripts/routines/audit-main.test.mjs",
+    ])?;
     self_gate(&[])?;
     println!("ci: ok");
     Ok(())

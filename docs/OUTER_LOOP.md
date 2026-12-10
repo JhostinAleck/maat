@@ -54,6 +54,10 @@ Agents can also pull work through the MCP tool `maat_findings`, which returns op
 
 A launchd agent runs it once a day at a low priority (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), with machine-specific paths in the agent's environment rather than in the repository.
 
+### Auditing the branch
+
+The nightly routine includes `audit.main-gated` (`scripts/routines/audit-main.mjs`): the newest commit on `main` older than two hours must have a successful run of the `ci` workflow. Runs cancelled because a later push superseded them do not count against it. A push that skipped or failed the merge gate becomes a finding, which matters when the repository host cannot require the check before merging.
+
 ### Gesso
 
 `scripts/routines/gesso-dispatch.mjs` turns tasks into Gesso missions: one mission per finding, created on the first dispatch; later attempts, escalation and resolution are logged to that same mission through `GESSO_MISSION`. When a run no longer reproduces a dispatched finding, the dispatch command receives a `resolved` task once. It always runs `gesso` from its own directory with no `GESSO_SESSION`, because Gesso otherwise attaches CLI calls to any live agent session whose directory matches.
