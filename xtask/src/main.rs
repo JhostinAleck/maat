@@ -123,6 +123,11 @@ fn ci() -> Result<()> {
     cargo(&["test", "--workspace", "--locked"])?;
     schemas::run(true)?;
     arch::run()?;
+    cargo(&["deny", "--log-level", "error", "check"]).map_err(|e| {
+        anyhow::anyhow!(
+            "{e}; install cargo-deny (brew install cargo-deny or cargo install cargo-deny)"
+        )
+    })?;
     docs::run()?;
     pnpm_in("ui", &["install", "--frozen-lockfile"], &[])?;
     pnpm_in("ui", &["run", "check"], &[])?;

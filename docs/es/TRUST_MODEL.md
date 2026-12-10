@@ -35,7 +35,7 @@
 | T11 | Un sitio web lee datos del repositorio a través de `maat ui` | El servidor escucha solo en 127.0.0.1, rechaza las peticiones cuyo `Host` no sea `127.0.0.1` o `localhost` (DNS rebinding), acepta solo `GET`, no envía encabezados CORS y define una Content Security Policy restrictiva. **Implementado y probado.** |
 | T12 | Un agente usa su acceso a tools para aprobar sus propios cambios | El servidor MCP no tiene ninguna tool que edite políticas, agregue excepciones o apruebe cambios de política; `maat_gate` rechaza `policy_changes_approved`. **Implementado y probado** ([ADR-0014](adr/0014-dual-era-mcp-server.md)). |
 | T13 | Un agente cierra o descarta un hallazgo que no corrigió | Los hallazgos solo se cierran cuando una ejecución posterior de la rutina deja de reproducirlos; el despacho, el escalamiento y el MCP no tienen operación de cierre; los presupuestos agotados se escalan a una persona. **Implementado y probado** ([ADR-0019](adr/0019-outer-loop.md)). |
-| T10 | La cadena de suministro del propio MAAT | Toolchains fijadas, `Cargo.lock` y `pnpm-lock.yaml` aplicados con `--locked`/`--frozen-lockfile`, GitHub Actions fijadas por SHA. Pendiente: `cargo-deny` y builds reproducibles. |
+| T10 | La cadena de suministro del propio MAAT | Toolchains fijadas, `Cargo.lock` y `pnpm-lock.yaml` aplicados con `--locked`/`--frozen-lockfile`, GitHub Actions fijadas por SHA. `cargo deny check` corre en cada CI: vulnerabilidades conocidas (RustSec), licencias permitidas (MIT, Apache-2.0, Unicode-3.0, Zlib) y crates.io como único origen. **Implementado.** Pendiente: builds reproducibles. |
 
 ## Riesgos residuales aceptados por ahora
 

@@ -10,7 +10,7 @@ command = ["maat", "plugin", "exec", "features"]
 
 [plugins.command]
 command = ["maat", "plugin", "exec", "command"]
-timeout_ms = 1800000
+timeout_ms = 5700000
 
 [rules."tests.rust"]
 plugin = "command"
@@ -52,6 +52,12 @@ requirement = "recommended"
 locked = true
 config = { run = ["pnpm", "test"], cwd = "packages/maat-playwright", env = { MAAT_DIFF_RUNS = "3000" }, timeout_ms = 1500000 }
 
+[rules."mutants.core"]
+plugin = "command"
+requirement = "recommended"
+locked = true
+config = { run = ["cargo", "mutants", "--in-place", "--no-shuffle", "-p", "maat-domain", "-p", "maat-trust", "-p", "maat-routines", "-p", "maat-policy", "-p", "maat-machines"], timeout_ms = 5400000 }
+
 [rules."features.anchors"]
 plugin = "features"
 requirement = "mandatory"
@@ -91,5 +97,12 @@ require = ["architecture.ui-layers", "features.anchors", "tests.rust", "tests.ui
 rules = ["fuzz.properties", "fuzz.xstate-differential", "conformance.order-demo"]
 max_attempts = 2
 cooldown_minutes = 1440
+dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
+escalate = ["node", "scripts/routines/gesso-dispatch.mjs"]
+
+[routines.weekly]
+rules = ["mutants.core"]
+max_attempts = 2
+cooldown_minutes = 10080
 dispatch = ["node", "scripts/routines/gesso-dispatch.mjs"]
 escalate = ["node", "scripts/routines/gesso-dispatch.mjs"]

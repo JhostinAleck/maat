@@ -254,3 +254,87 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_routine_remembers_which_subject_it_verified() {
+    let (ledger, _) = observe(
+        &Ledger::default(),
+        &routine(),
+        &[evidence("tests.rust", Outcome::Passed, "", 1, 1)],
+        0,
+    );
+    let verified = evidence("tests.rust", Outcome::Passed, "", 1, 1).subject;
+    let moved = evidence("tests.rust", Outcome::Passed, "", 1, 2).subject;
+    assert!(ledger.already_verified(&routine(), &verified));
+    assert!(!ledger.already_verified(&routine(), &moved));
+    assert!(!ledger.already_verified(&RoutineId::new("weekly").unwrap(), &verified));
+    assert!(!Ledger::default().already_verified(&routine(), &verified));
+}
+
+#[test]
+fn findings_are_summarized_by_their_first_error() {
+    let mut failed = evidence("tests.rust", Outcome::Failed, "x = 3 breaks it", 1, 1);
+    failed.diagnostics.insert(
+        0,
+        Diagnostic {
+            severity: Severity::Warning,
+            message: "slow test".into(),
+            location: None,
+            help: None,
+            fingerprint: None,
+        },
+    );
+    let (ledger, _) = observe(&Ledger::default(), &routine(), &[failed], 0);
+    let finding = ledger.findings.values().next().unwrap();
+    assert_eq!(finding.summary, "x = 3 breaks it");
+    let (ledger, _) = observe(
+        &Ledger::default(),
+        &routine(),
+        &[evidence(
+            "tests.rust",
+            Outcome::Unknown,
+            "runner crashed",
+            1,
+            1,
+        )],
+        0,
+    );
+    assert_eq!(
+        ledger.findings.values().next().unwrap().summary,
+        "runner crashed"
+    );
+}
+
+#[test]
+fn violations_and_inconclusive_runs_never_share_a_fingerprint() {
+    let failed = evidence("tests.rust", Outcome::Failed, "boom", 1, 1);
+    let mut inconclusive = evidence("tests.rust", Outcome::Error, "boom", 1, 1);
+    inconclusive.diagnostics[0].severity = Severity::Error;
+    assert_ne!(fingerprint(&failed), fingerprint(&inconclusive));
+}
+
+#[test]
+fn every_action_names_its_finding() {
+    for action in [
+        Action::Dispatch {
+            fingerprint: "a1".into(),
+        },
+        Action::Escalate {
+            fingerprint: "a1".into(),
+            reason: "r".into(),
+        },
+        Action::Resolved {
+            fingerprint: "a1".into(),
+        },
+    ] {
+        assert_eq!(action.fingerprint(), "a1");
+    }
+}
+
+#[test]
+fn fingerprints_are_stable_across_versions() {
+    assert_eq!(
+        fingerprint(&evidence("tests.rust", Outcome::Failed, "boom", 1, 1)),
+        "bcdaf1cd0f5d2a63"
+    );
+}

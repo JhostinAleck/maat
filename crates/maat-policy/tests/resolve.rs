@@ -267,3 +267,129 @@ fn routines_are_collected_validated_and_immutable() {
         matches!(errors.as_slice(), [PolicyError::UnknownRule { context, .. }] if context == "routines.weekly")
     );
 }
+
+fn weakened(base: &str, head: &str) -> Vec<Weakening> {
+    let base = resolve(&[layer("org.toml", ORG), layer("maat.toml", base)], today()).unwrap();
+    let head = resolve(&[layer("org.toml", ORG), layer("maat.toml", head)], today()).unwrap();
+    weakenings(&base, &head)
+}
+
+const EXCEPTION: &str = "version = 1\n[[exceptions]]\nrule = \"architecture.naming\"\npaths = [\"a/**\"]\nreason = \"r\"\nexpires = \"2030-01-01\"\n";
+
+#[test]
+fn extending_or_widening_an_exception_is_a_weakening() {
+    let added = |found: &[Weakening]| {
+        found
+            .iter()
+            .any(|w| matches!(w, Weakening::ExceptionAdded { .. }))
+    };
+    assert!(!added(&weakened(EXCEPTION, EXCEPTION)));
+    assert!(!added(&weakened(
+        EXCEPTION,
+        &EXCEPTION.replace("2030-01-01", "2029-01-01")
+    )));
+    assert!(added(&weakened(
+        EXCEPTION,
+        &EXCEPTION.replace("2030-01-01", "2031-01-01")
+    )));
+    assert!(added(&weakened(
+        EXCEPTION,
+        &EXCEPTION.replace("\"a/**\"", "\"**\"")
+    )));
+    assert!(added(&weakened(
+        EXCEPTION,
+        &EXCEPTION.replace("reason = \"r\"", "reason = \"other\"")
+    )));
+}
+
+#[test]
+fn every_change_to_a_locked_rule_is_refused_but_restating_it_is_not() {
+    let restated = "version = 1\n[rules.\"architecture.layers\"]\nplugin = \"architecture\"\nrequirement = \"mandatory\"\nlocked = true\nconfig = { layers = { domain = \"src/domain/**\" } }\n";
+    assert!(
+        resolve(
+            &[layer("org.toml", ORG), layer("maat.toml", restated)],
+            today()
+        )
+        .is_ok()
+    );
+    let extra_plugin = "version = 1\n[plugins.other]\ncommand = [\"true\"]\n";
+    for change in [
+        restated.replace("plugin = \"architecture\"", "plugin = \"other\""),
+        restated.replace("locked = true", "locked = false"),
+        restated.replace("src/domain/**", "src/**"),
+    ] {
+        let errors = resolve(
+            &[
+                layer("org.toml", ORG),
+                layer("plugins.toml", extra_plugin),
+                layer("maat.toml", &change),
+            ],
+            today(),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [PolicyError::LockedRuleChanged { .. }]),
+            "{change}: {errors:?}"
+        );
+    }
+}
+
+#[test]
+fn a_later_layer_can_lock_a_rule_for_the_layers_after_it() {
+    let lock = "version = 1\n[rules.\"architecture.naming\"]\nlocked = true\n";
+    let lower = "version = 1\n[rules.\"architecture.naming\"]\nrequirement = \"mandatory\"\n";
+    let errors = resolve(
+        &[
+            layer("org.toml", ORG),
+            layer("team.toml", lock),
+            layer("maat.toml", lower),
+        ],
+        today(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(errors.as_slice(), [PolicyError::LockedRuleChanged { locked_by, .. }] if locked_by == "team.toml")
+    );
+}
+
+#[test]
+fn restating_plugins_and_routines_identically_is_allowed() {
+    let routine = "\n[routines.nightly]\nrules = [\"architecture.layers\"]\n";
+    let base = format!("{ORG}{routine}");
+    let again = format!(
+        "version = 1\n[plugins.architecture]\ncommand = [\"maat-plugin-architecture\"]\n{routine}"
+    );
+    assert!(
+        resolve(
+            &[layer("org.toml", &base), layer("maat.toml", &again)],
+            today()
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn weakenings_and_hook_events_describe_themselves() {
+    let base = resolve(&[layer("org.toml", ORG)], today()).unwrap();
+    let head = resolve(
+        &[layer(
+            "org.toml",
+            &ORG.replace("require = [\"architecture.layers\"]", "require = []"),
+        )],
+        today(),
+    )
+    .unwrap();
+    let text = weakenings(&base, &head)
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        text,
+        ["gate `merge` no longer requires `architecture.layers`"]
+    );
+    assert_eq!(
+        maat_policy::HookEvent::CommitBefore.as_str(),
+        "commit.before"
+    );
+    assert_eq!(maat_policy::HookEvent::MergeBefore.as_str(), "merge.before");
+}

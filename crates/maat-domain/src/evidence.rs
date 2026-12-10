@@ -243,6 +243,110 @@ mod tests {
         assert_eq!(d.as_str().len(), "sha256:".len() + 64);
     }
 
+    fn evidence(outcome: Outcome, severity: Option<Severity>) -> Evidence {
+        Evidence {
+            schema_version: EVIDENCE_SCHEMA_VERSION,
+            id: Digest::from_sha256(&[1; 32]),
+            rule: crate::RuleId::new("tests.unit").unwrap_or_else(|_| unreachable!()),
+            policy: PolicyRef {
+                id: crate::PolicyId::repository(),
+                digest: Digest::from_sha256(&[2; 32]),
+            },
+            verifier: VerifierRef {
+                plugin: crate::PluginId::new("command").unwrap_or_else(|_| unreachable!()),
+                version: "1".into(),
+                engine: None,
+            },
+            subject: Subject::GitCommit {
+                sha: "ab".repeat(20),
+            },
+            inputs: Digest::from_sha256(&[3; 32]),
+            outcome,
+            assurance: outcome.is_satisfying().then_some(Assurance::Tested),
+            scope: Scope::default(),
+            duration_ms: 1,
+            recorded_at_ms: 1,
+            diagnostics: severity
+                .map(|severity| Diagnostic {
+                    severity,
+                    message: "why".into(),
+                    location: None,
+                    help: None,
+                    fingerprint: None,
+                })
+                .into_iter()
+                .collect(),
+            artifacts: Vec::new(),
+            reproduce: Some(Reproduction {
+                command: vec!["maat".into()],
+                cwd: None,
+            }),
+        }
+    }
+
+    fn violations(e: &Evidence) -> Vec<EvidenceViolation> {
+        e.validate().err().unwrap_or_default()
+    }
+
+    #[test]
+    fn honest_evidence_is_valid() {
+        for (outcome, severity) in [
+            (Outcome::Passed, None),
+            (Outcome::Passed, Some(Severity::Warning)),
+            (Outcome::Failed, Some(Severity::Error)),
+            (Outcome::Unknown, Some(Severity::Warning)),
+            (Outcome::Error, Some(Severity::Error)),
+            (Outcome::Skipped, None),
+            (Outcome::NotApplicable, None),
+        ] {
+            assert_eq!(violations(&evidence(outcome, severity)), [], "{outcome:?}");
+        }
+    }
+
+    #[test]
+    fn contradictory_evidence_is_rejected() {
+        assert_eq!(
+            violations(&evidence(Outcome::Passed, Some(Severity::Error))),
+            [EvidenceViolation::PassWithError]
+        );
+        assert_eq!(
+            violations(&evidence(Outcome::Failed, Some(Severity::Warning))),
+            [EvidenceViolation::FailureWithoutError]
+        );
+        let mut silent = evidence(Outcome::Failed, Some(Severity::Error));
+        silent.reproduce = None;
+        assert_eq!(
+            violations(&silent),
+            [EvidenceViolation::FailureWithoutReproduction]
+        );
+        for outcome in [Outcome::Unknown, Outcome::Error] {
+            assert_eq!(
+                violations(&evidence(outcome, None)),
+                [EvidenceViolation::InconclusiveWithoutReason(outcome)]
+            );
+        }
+        let mut unqualified = evidence(Outcome::Passed, None);
+        unqualified.assurance = None;
+        unqualified.schema_version = 99;
+        assert_eq!(
+            violations(&unqualified),
+            [
+                EvidenceViolation::UnsupportedSchemaVersion { found: 99 },
+                EvidenceViolation::SatisfyingWithoutAssurance
+            ]
+        );
+    }
+
+    #[test]
+    fn digests_render_and_describe_themselves() {
+        let d = Digest::from_sha256(&[0xab; 32]);
+        assert_eq!(d.to_string(), d.as_str());
+        assert_eq!(String::from(d.clone()), d.as_str());
+        assert_eq!(Digest::schema_name(), "Digest");
+        let schema = serde_json::to_value(schemars::schema_for!(Digest)).unwrap_or_default();
+        assert_eq!(schema["pattern"], DIGEST_PATTERN);
+    }
+
     #[test]
     fn digest_validation() {
         assert!(Digest::new("sha256:00ff").is_ok());

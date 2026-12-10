@@ -7,3 +7,5 @@ node_modules/
 test-results/
 playwright-report/
 /.maat/ledger/
+/mutants.out/
+/mutants.out.old/

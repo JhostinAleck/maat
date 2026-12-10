@@ -30,16 +30,14 @@ Every iteration must leave `cargo xtask ci` green and something demonstrable end
 12. `maat check --format sarif` emits SARIF 2.1.0, validated in tests against the official OASIS schema.
 13. `maat explain <rule>` tells an agent where a rule comes from, where it applies and its latest result.
 
-## 2. Feature map and UI (in progress)
+## 2. Feature map and UI (done)
 
 - Done: `.maat/features/*.toml` with verifiable anchors (files, tests, text, machines, dependencies, rules), the `features` plugin, `maat feature list` and `maat feature inspect`, and MAAT's own feature map. See [FEATURE_MAP.md](FEATURE_MAP.md).
 - Done: the `command` plugin runs test suites and records `tested` evidence. MAAT's own features are `verified` by its Rust and UI tests.
 - Done: `maat ui`, a read-only server on 127.0.0.1 with the UI embedded in the binary: feature map, feature detail with the diagnostics of failing rules, and gate status, in English and Spanish.
 - Done: `maat mcp`, a dual-era MCP server (2026-07-28 and 2025-11-25 and earlier) with tools for rules, features, checks and gates, tested against the official schemas. See [MCP.md](MCP.md).
-- `maat ui`: local server with the embedded UI (feature map, detail and gate status).
-- MCP server for agents.
 
-## 3. State machines (in progress)
+## 3. State machines (done)
 
 - Done: XState v5 JSON analysis with structural checks, `forbidden`, `must_reach` and `must_pass_through` properties with counterexamples, test paths covering every transition, the `machines` plugin, `maat machine`, the `maat_machine` MCP tool, and machine validation in feature anchors. See [STATE_MACHINES.md](STATE_MACHINES.md).
 - Done: diagram view in `maat ui` with the transitions covered by generated test paths.
@@ -62,6 +60,13 @@ Original scope:
 
 Only after iterations 1–3 reliably block bad changes: scheduled routines that run verifiers and fuzzers continuously, store counterexamples, and open fix PRs through agents, each PR still passing the same gates.
 
+## 5. Hardening (done)
+
+- `cargo deny check` in every CI: vulnerabilities, licenses and sources.
+- Mutation testing with `cargo mutants` on the core crates, run weekly as a routine; every viable mutant is caught.
+- A golden corpus of real XState traces replayed by the Rust tests in both directions; it found and fixed external events accepted in transient configurations.
+- The nightly and weekly routines run on a machine you control at background priority, skip unchanged code and turn findings into Gesso missions that are told when the finding is resolved.
+
 ## Later
 
-Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, digest-pinned policy packages, `cargo-deny`, mutation testing with `cargo-mutants` and editing from the UI.
+Runtime conformance (OpenTelemetry, browser), TLA+ export, adapters for Lean, Alloy and Z3, WASM plugins, signed evidence, digest-pinned policy packages, reproducible builds and editing from the UI.

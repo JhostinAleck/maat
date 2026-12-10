@@ -81,6 +81,10 @@ Documents that cross boundaries are versioned contracts: evidence, gate, decisio
 7. MAAT governing itself: `maat gate evaluate merge --fresh` against `.maat/maat.toml`, which enforces layers in the UI.
 8. UI: generated-type drift, Prettier, type-aware ESLint, `tsc`, Vitest and build.
 
+`cargo deny check` also runs in every CI: known vulnerabilities, allowed licenses and crates.io as the only source.
+
+Tests are themselves tested. The `weekly` routine runs `cargo mutants` on the core crates (`maat-domain`, `maat-trust`, `maat-routines`, `maat-policy`, `maat-machines`): it injects small bugs and requires the tests to catch every one. A surviving mutant becomes a finding like any other.
+
 On pull requests, CI also runs the gate with `--base` to require approval for policy weakening.
 
 Pinned toolchains: Rust in `rust-toolchain.toml`, Node and pnpm in `ui/package.json`, GitHub Actions by SHA.

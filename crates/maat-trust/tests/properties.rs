@@ -91,6 +91,21 @@ fn evidence_set() -> impl Strategy<Value = Vec<Evidence>> {
 
 proptest! {
     #[test]
+    fn acceptable_evidence_for_every_mandatory_rule_allows(gate in gate(), assurance in assurance()) {
+        let subject = commit(0);
+        let evidence: Vec<Evidence> = gate
+            .requires
+            .iter()
+            .enumerate()
+            .map(|(n, r)| {
+                let deterministic = if assurance.is_deterministic() { assurance } else { Assurance::Tested };
+                evidence(u32::try_from(n).unwrap(), r.rule.as_str(), subject.clone(), Outcome::Passed, deterministic)
+            })
+            .collect();
+        prop_assert_eq!(evaluate(&gate, &subject, &evidence).verdict, Verdict::Allow);
+    }
+
+    #[test]
     fn allow_requires_acceptable_valid_evidence_for_every_mandatory_rule(gate in gate(), ev in evidence_set()) {
         let subject = commit(0);
         let decision = evaluate(&gate, &subject, &ev);

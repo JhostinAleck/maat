@@ -49,7 +49,8 @@ Agents can also pull work through the MCP tool `maat_findings`, which returns op
 
 - it refreshes a separate worktree of `origin/main`, so your working copy and its builds are untouched, and uses its own `CARGO_TARGET_DIR`, so builds are incremental and never contend with development builds;
 - it runs `maat routine run nightly --dispatch --skip-if-unchanged`: when `main` has not moved since the last verified run, the verifications are skipped and only pending dispatches and escalations advance;
-- it exits quietly when a path it needs lives on a volume that is not mounted.
+- it exits quietly when a path it needs lives on a volume that is not mounted;
+- on Sundays it also runs the `weekly` routine (mutation testing), which takes tens of minutes and is skipped as well when `main` has not moved since its last run.
 
 A launchd agent runs it once a day at a low priority (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), with machine-specific paths in the agent's environment rather than in the repository.
 

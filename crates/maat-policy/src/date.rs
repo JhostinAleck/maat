@@ -124,6 +124,12 @@ mod tests {
             "24-01-01",
             "2024-01-32",
             "2024/01/01",
+            "2024-01/01",
+            "2024/01-01",
+            "2024-04-31",
+            "2024-06-31",
+            "2024-09-31",
+            "2024-11-31",
             "+024-01-01",
         ] {
             assert!(Date::parse(bad).is_err(), "{bad}");
@@ -141,6 +147,31 @@ mod tests {
             Date::from_unix_days(20_796).unwrap().to_string(),
             "2026-12-09"
         );
+    }
+
+    #[test]
+    fn converts_unix_days_across_century_rules() {
+        for (days, date) in [
+            (-1, "1969-12-31"),
+            (47_540, "2100-02-28"),
+            (47_541, "2100-03-01"),
+            (-25_509, "1900-02-28"),
+            (-25_508, "1900-03-01"),
+            (157_113, "2400-02-29"),
+            (-135_081, "1600-02-29"),
+            (19_843, "2024-04-30"),
+        ] {
+            assert_eq!(Date::from_unix_days(days).unwrap().to_string(), date);
+        }
+    }
+
+    #[test]
+    fn serializes_as_iso_text() {
+        let date = Date::parse("2026-12-09").unwrap();
+        assert_eq!(String::from(date), "2026-12-09");
+        assert_eq!(Date::schema_name(), "Date");
+        let schema = serde_json::to_value(schemars::schema_for!(Date)).unwrap();
+        assert_eq!(schema["format"], "date");
     }
 
     #[test]

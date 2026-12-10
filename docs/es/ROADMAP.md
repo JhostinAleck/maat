@@ -30,16 +30,14 @@ Cada iteración debe dejar `cargo xtask ci` en verde y algo demostrable de extre
 12. `maat check --format sarif` emite SARIF 2.1.0, validado en las pruebas contra el esquema oficial de OASIS.
 13. `maat explain <rule>` le dice a un agente de dónde viene una regla, dónde aplica y su último resultado.
 
-## 2. Mapa de features y UI (en curso)
+## 2. Mapa de features y UI (hecho)
 
 - Hecho: `.maat/features/*.toml` con anclas verificables (archivos, pruebas, texto, máquinas, dependencias y reglas), el plugin `features`, `maat feature list` y `maat feature inspect`, y el mapa de features del propio MAAT. Ver [FEATURE_MAP.md](FEATURE_MAP.md).
 - Hecho: el plugin `command` ejecuta suites de pruebas y registra evidencia `tested`. Las features del propio MAAT quedan `verified` gracias a sus pruebas de Rust y de la UI.
 - Hecho: `maat ui`, un servidor de solo lectura en 127.0.0.1 con la UI embebida en el binario: mapa de features, detalle de cada feature con los diagnósticos de las reglas que fallan y estado del gate, en inglés y español.
 - Hecho: `maat mcp`, un servidor MCP de doble era (2026-07-28, y 2025-11-25 y anteriores) con tools para reglas, features, verificaciones y gates, probado contra los esquemas oficiales. Ver [MCP.md](MCP.md).
-- `maat ui`: servidor local con la UI embebida (mapa de features, detalle y estado de gates).
-- Servidor MCP para agentes.
 
-## 3. Máquinas de estado (en curso)
+## 3. Máquinas de estado (hecho)
 
 - Hecho: análisis de JSON de XState v5 con verificaciones estructurales, propiedades `forbidden`, `must_reach` y `must_pass_through` con contraejemplos, caminos de prueba que cubren cada transición, el plugin `machines`, `maat machine`, la tool MCP `maat_machine` y la validación de máquinas en las anclas de features. Ver [STATE_MACHINES.md](STATE_MACHINES.md).
 - Hecho: vista de diagrama en `maat ui` con las transiciones cubiertas por los caminos de prueba generados.
@@ -62,6 +60,13 @@ Alcance original:
 
 Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambios malos: rutinas programadas que ejecutan verificadores y fuzzers de manera continua, almacenan contraejemplos y abren PRs de corrección mediante agentes, con cada PR pasando los mismos gates.
 
+## 5. Endurecimiento (hecho)
+
+- `cargo deny check` en cada CI: vulnerabilidades, licencias y orígenes.
+- Mutation testing con `cargo mutants` sobre los crates del núcleo, ejecutado cada semana como rutina; se atrapan todos los mutantes viables.
+- Un corpus dorado de trazas reales de XState que las pruebas de Rust reproducen en ambas direcciones; encontró y corrigió eventos externos aceptados en configuraciones transitorias.
+- Las rutinas nocturna y semanal corren en una máquina propia con prioridad de fondo, se saltan el código sin cambios y convierten los hallazgos en misiones de Gesso, a las que se avisa cuando el hallazgo se resuelve.
+
 ## Más adelante
 
-Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, `cargo-deny`, mutation testing con `cargo-mutants` y edición desde la UI.
+Conformidad en tiempo de ejecución (OpenTelemetry, navegador), exportación a TLA+, adaptadores para Lean, Alloy y Z3, plugins WASM, evidencia firmada, paquetes de políticas fijados por digest, builds reproducibles y edición desde la UI.

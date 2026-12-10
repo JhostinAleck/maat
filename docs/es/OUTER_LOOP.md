@@ -49,7 +49,8 @@ Los agentes también pueden tomar trabajo mediante la tool MCP `maat_findings`, 
 
 - actualiza un worktree aparte de `origin/main`, así que tu copia de trabajo y sus compilaciones no se tocan, y usa su propio `CARGO_TARGET_DIR`, así que las compilaciones son incrementales y nunca compiten con las de desarrollo;
 - ejecuta `maat routine run nightly --dispatch --skip-if-unchanged`: si `main` no se movió desde la última ejecución verificada, las verificaciones se saltan y solo avanzan los despachos y escalamientos pendientes;
-- termina sin hacer nada si una ruta que necesita está en un volumen que no está montado.
+- termina sin hacer nada si una ruta que necesita está en un volumen que no está montado;
+- los domingos ejecuta además la rutina `weekly` (mutation testing), que tarda decenas de minutos y también se salta si `main` no se movió desde su última ejecución.
 
 Un agente de launchd lo ejecuta una vez al día con prioridad baja (`ProcessType` `Background`, `LowPriorityIO`, `Nice`), con las rutas propias de la máquina en el entorno del agente y no en el repositorio.
 
