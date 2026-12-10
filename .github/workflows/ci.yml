@@ -44,6 +44,13 @@ jobs:
         run: |
           pnpm --dir packages/maat-playwright install --frozen-lockfile
           pnpm --dir packages/maat-playwright exec playwright install --with-deps chromium
+      - name: TLC for the TLA+ export test
+        if: runner.os == 'Linux'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          echo "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+          echo "MAAT_TLC_JAR=$RUNNER_TEMP/tla2tools.jar" >> "$GITHUB_ENV"
+          echo "MAAT_REQUIRE_TLC=1" >> "$GITHUB_ENV"
       - run: cargo xtask ci
       - name: Policy and verification changes against the base branch
         if: github.event_name == 'pull_request'

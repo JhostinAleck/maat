@@ -131,6 +131,20 @@ enum MachineCommand {
         about = "Generate event sequences that cover every transition, for model-based tests"
     )]
     Paths { file: PathBuf },
+    #[command(
+        about = "Export the state graph as a TLA+ module and TLC configuration for model checking"
+    )]
+    Export {
+        file: PathBuf,
+        #[arg(
+            long,
+            default_value = ".",
+            help = "Directory for <Module>.tla and <Module>.cfg"
+        )]
+        out: PathBuf,
+        #[arg(long, help = "State pattern that must never be reached (repeatable)")]
+        forbidden: Vec<String>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -495,7 +509,9 @@ fn run_findings(dir: &Path, status: &str, format: Format) -> Result<u8> {
 
 fn run_machine(dir: &Path, command: &MachineCommand, format: Format) -> Result<u8> {
     let file = match command {
-        MachineCommand::Inspect { file } | MachineCommand::Paths { file } => dir.join(file),
+        MachineCommand::Inspect { file }
+        | MachineCommand::Paths { file }
+        | MachineCommand::Export { file, .. } => dir.join(file),
     };
     let text =
         std::fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
@@ -517,6 +533,27 @@ fn run_machine(dir: &Path, command: &MachineCommand, format: Format) -> Result<u
         MachineCommand::Paths { .. } => {
             let paths = maat_engine::machine::test_paths(&json).map_err(|e| anyhow::anyhow!(e))?;
             emit(format, &paths, |p| render::test_paths(p))?;
+            Ok(EXIT_OK)
+        }
+        MachineCommand::Export { out, forbidden, .. } => {
+            let props = maat_engine::machine::Properties {
+                forbidden: forbidden.clone(),
+                ..maat_engine::machine::Properties::default()
+            };
+            let export =
+                maat_engine::machine::to_tla(&json, &props).map_err(|e| anyhow::anyhow!(e))?;
+            let out = dir.join(out);
+            std::fs::create_dir_all(&out)?;
+            std::fs::write(out.join(format!("{}.tla", export.module)), &export.spec)?;
+            std::fs::write(out.join(format!("{}.cfg", export.module)), &export.config)?;
+            emit(format, &export, |e| {
+                format!(
+                    "wrote {m}.tla and {m}.cfg: {} states, {} transitions\nrun: java -cp tla2tools.jar tlc2.TLC -config {m}.cfg {m}.tla\n",
+                    e.states,
+                    e.transitions,
+                    m = e.module
+                )
+            })?;
             Ok(EXIT_OK)
         }
     }

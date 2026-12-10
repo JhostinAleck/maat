@@ -76,6 +76,10 @@ maat machine inspect machines/order.json
 maat machine paths machines/order.json --format json
 ```
 
+## Model checking with TLA+
+
+`maat machine export machines/order.json --out tla --forbidden shipped` writes `Maat_order.tla` and `Maat_order.cfg`: the configurations MAAT found as the values of `state`, one `Step` per transition, final states that stay put, `Allowed` as an invariant built from the `forbidden` patterns, and deadlock checking for dead ends. `java -cp tla2tools.jar tlc2.TLC -config Maat_order.cfg Maat_order.tla` then checks the same graph independently. Guards are nondeterministic, as in MAAT. MAAT's CI runs TLC on every fixture and requires it to find exactly as many distinct states as MAAT and to report a violated `Allowed` when a reachable state is forbidden. Reachability (`must_reach`) stays MAAT's check, because it asks whether some path exists rather than what holds on every path.
+
 ## In the feature map and the UI
 
 A feature's `anchors.machines` must be a structurally valid state machine, not only valid JSON. In `maat ui`, each feature shows its machines as a diagram (initial state highlighted, final states with a double border, states with findings in red, transitions exercised by generated test paths in green) followed by a transition table with the number of test paths that cover each transition. The same data is available at `/api/machine?path=<file>`.

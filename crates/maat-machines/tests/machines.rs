@@ -719,3 +719,53 @@ fn unknown_state_types_are_reported() {
         report.findings
     );
 }
+
+#[test]
+fn machines_export_to_tla_with_forbidden_states_as_an_invariant() {
+    let props = Properties {
+        forbidden: vec!["shipped".into()],
+        ..Properties::default()
+    };
+    let export = maat_machines::to_tla(&order(), &props).unwrap();
+    assert_eq!(export.module, "Maat_order");
+    assert!(export.spec.starts_with("---- MODULE Maat_order ----\n"));
+    assert!(export.spec.ends_with("====\n"));
+    assert!(export.spec.contains("Init == state = \"cart\"\n"));
+    assert!(
+        export
+            .spec
+            .contains("    \\/ Step(\"cart\", \"CHECKOUT\", \"payment.pending\")\n")
+    );
+    assert!(
+        export
+            .spec
+            .contains("Allowed == state \\notin {\"shipped\"}\n")
+    );
+    assert!(
+        export
+            .spec
+            .contains("Finals == {\"cancelled\", \"delivered\"}")
+    );
+    assert_eq!(
+        export.config,
+        "SPECIFICATION Spec\nINVARIANTS TypeOK Allowed\nCHECK_DEADLOCK TRUE\n"
+    );
+    assert_eq!(
+        export.states,
+        analyze(&order(), &Properties::default()).states.len()
+    );
+
+    let odd = json!({ "id": "my-app v2", "initial": "a\"b", "states": { "a\"b": { "on": { "GO": "c" } }, "c": { "type": "final" } } });
+    let export = maat_machines::to_tla(&odd, &Properties::default()).unwrap();
+    assert_eq!(export.module, "Maat_my_app_v2");
+    assert!(
+        export.spec.contains("Init == state = \"a\\\"b\""),
+        "{}",
+        export.spec
+    );
+
+    let invalid =
+        json!({ "id": "x", "initial": "a", "states": { "a": { "on": { "GO": "nowhere" } } } });
+    let error = maat_machines::to_tla(&invalid, &Properties::default()).unwrap_err();
+    assert!(error.contains("nowhere"), "{error}");
+}
