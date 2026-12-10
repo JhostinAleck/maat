@@ -112,3 +112,24 @@ config = { machine = "machines/checkout.json", run = ["pnpm", "exec", "playwrigh
 The assurance is `tested`. MAAT's own CI runs this chain on a demo app with real XState and Chromium at 100% coverage, and a differential test drives real XState actors with random events and random guards to check that MAAT's model allows every transition XState actually takes.
 
 The Rust crate does not depend on Node for this guarantee: `crates/maat-machines/tests/fixtures/xstate-golden.json` holds thousands of traces recorded from real XState, and a Rust test replays them in both directions. Every step XState took must be allowed by MAAT's model, and every transition in MAAT's model must appear in some real trace. The package's tests fail when the corpus is stale; regenerate it with `MAAT_UPDATE_GOLDEN=1 pnpm test` in `packages/maat-playwright`. The traces record every event sent, including those XState ignores, so a move MAAT would force but XState does not make is caught too. This corpus found two semantic bugs: MAAT accepted external events in transient configurations, and it treated conflicting transitions as a free choice where XState, like SCXML, prefers the transition whose source is deeper and otherwise the earlier one in document order.
+
+## Conformance in production
+
+Tests show what a test suite exercised; telemetry shows what users did. Record transitions as OpenTelemetry span events and check exported spans against the model:
+
+```ts
+import { trace } from "@opentelemetry/api";
+import { maatInspector, spanSink } from "@maat/playwright/trace";
+
+createActor(orderMachine, { inspect: maatInspector(spanSink(() => trace.getActiveSpan())) });
+```
+
+```toml
+[rules."conformance.production"]
+plugin = "conformance"
+requirement = "recommended"
+config = { machine = "src/order.json", otlp = ["telemetry/"] }
+```
+
+Each transition becomes a `maat.transition` event with `maat.machine`, `maat.from`, `maat.event`, `maat.to` and `maat.session`. `otlp` names OTLP/JSON files, or directories of `.json` and `.jsonl` files, such as those written by the OpenTelemetry Collector's file exporter. Runs are grouped by session (or trace id) and ordered by time, then followed through the model exactly as recorded test runs are. A divergence fails the rule; no transition is `unknown`; the evidence's assurance is `runtime_observed`. MAAT's tests produce the OTLP/JSON with the OpenTelemetry SDK itself. A rule uses either `run` or `otlp`, never both.
+

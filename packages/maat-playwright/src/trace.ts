@@ -59,3 +59,21 @@ export function maatInspector(sink: (step: TraceStep) => void = recordToWindow) 
     sink({ machine, from: before.configuration, event: event.event.type, to, session });
   };
 }
+
+export const TRANSITION_EVENT = "maat.transition";
+
+export interface SpanLike {
+  addEvent(name: string, attributes?: Record<string, string>): unknown;
+}
+
+export function spanSink(span: () => SpanLike | undefined) {
+  return (step: TraceStep): void => {
+    span()?.addEvent(TRANSITION_EVENT, {
+      "maat.machine": step.machine,
+      "maat.from": step.from,
+      "maat.event": step.event,
+      "maat.to": step.to,
+      ...(step.session === undefined ? {} : { "maat.session": step.session }),
+    });
+  };
+}

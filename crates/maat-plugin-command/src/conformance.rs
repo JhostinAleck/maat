@@ -25,7 +25,10 @@ pub const ASSUMPTIONS: [&str; 3] = [
 #[serde(deny_unknown_fields)]
 struct Config {
     machine: String,
+    #[serde(default)]
     run: Vec<String>,
+    #[serde(default)]
+    otlp: Vec<String>,
     #[serde(default)]
     cwd: Option<String>,
     #[serde(default)]
@@ -46,6 +49,12 @@ pub struct Step {
     pub run: String,
 }
 
+pub const RUNTIME_ASSUMPTIONS: [&str; 3] = [
+    "only the transitions present in the exported telemetry were observed",
+    "a run is the sequence of maat.transition events of one session, ordered by time",
+    "eventless (always) and done transitions are allowed within one observed step",
+];
+
 fn respond(outcome: Outcome, scope: Scope, diagnostics: Vec<Diagnostic>) -> VerifyResponse {
     VerifyResponse {
         protocol: PROTOCOL_VERSION,
@@ -56,6 +65,47 @@ fn respond(outcome: Outcome, scope: Scope, diagnostics: Vec<Diagnostic>) -> Veri
         scope,
         diagnostics,
     }
+}
+
+fn runtime(config: &Config, root: &Path, model: &maat_machines::Report) -> VerifyResponse {
+    let mut scope = Scope {
+        paths: std::iter::once(config.machine.clone())
+            .chain(config.otlp.iter().cloned())
+            .collect(),
+        assumptions: RUNTIME_ASSUMPTIONS
+            .iter()
+            .map(|a| (*a).to_owned())
+            .collect(),
+        ..Scope::default()
+    };
+    let observed = match crate::otlp::read(root, &config.otlp) {
+        Ok(o) => o,
+        Err(message) => {
+            let mut r = error(scope, message);
+            r.assurance = Assurance::RuntimeObserved;
+            return r;
+        }
+    };
+    scope.paths = std::iter::once(config.machine.clone())
+        .chain(observed.files)
+        .collect();
+    let mut r = judge(
+        config,
+        &model.machine,
+        &model.edges,
+        &observed.steps,
+        observed.malformed,
+        scope,
+        Source::Runtime,
+    );
+    r.assurance = Assurance::RuntimeObserved;
+    r
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Tests,
+    Runtime,
 }
 
 fn error(scope: Scope, message: String) -> VerifyResponse {
@@ -202,6 +252,26 @@ fn trace_dir() -> std::io::Result<std::path::PathBuf> {
     }
 }
 
+fn from_telemetry(config: &Config, root: &Path) -> VerifyResponse {
+    let Some(machine_path) = confined(root, &config.machine) else {
+        return error(
+            Scope::default(),
+            "`machine` must stay inside the repository".into(),
+        );
+    };
+    match load_model(&machine_path) {
+        Ok(model) => runtime(config, root, &model),
+        Err(message) => respond(
+            Outcome::Failed,
+            Scope {
+                paths: vec![config.machine.clone()],
+                ..Scope::default()
+            },
+            vec![at(&config.machine, Severity::Error, message)],
+        ),
+    }
+}
+
 pub fn verify(request: &VerifyRequest) -> VerifyResponse {
     if request.protocol != PROTOCOL_VERSION {
         let message = format!(
@@ -220,6 +290,16 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
         }
     };
     let root = Path::new(&request.root);
+    if config.run.is_empty() == config.otlp.is_empty() {
+        return error(
+            Scope::default(),
+            "set exactly one of `run` (tests to execute) or `otlp` (exported telemetry to read)"
+                .into(),
+        );
+    }
+    if !config.otlp.is_empty() {
+        return from_telemetry(&config, root);
+    }
     let cwd_rel = config.cwd.as_deref().unwrap_or(".");
     let scope = Scope {
         paths: vec![config.machine.clone(), cwd_rel.to_owned()],
@@ -280,6 +360,7 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
         &steps,
         malformed,
         scope,
+        Source::Tests,
     )
 }
 
@@ -305,7 +386,18 @@ fn judge(
     steps: &[Step],
     malformed: usize,
     scope: Scope,
+    source: Source,
 ) -> VerifyResponse {
+    let (who, wiring) = match source {
+        Source::Tests => (
+            "tests",
+            "wire maatInspector and the @maat/playwright fixture",
+        ),
+        Source::Runtime => (
+            "the running app",
+            "wire maatInspector(spanSink(...)) and export spans as OTLP JSON",
+        ),
+    };
     let file = config.machine.as_str();
     let observed: Vec<&Step> = steps.iter().filter(|s| s.machine == machine).collect();
     let mut diagnostics = Vec::new();
@@ -320,7 +412,7 @@ fn judge(
         diagnostics.push(at(
             file,
             Severity::Warning,
-            format!("the tests recorded no transitions for machine `{machine}`; wire maatInspector and the @maat/playwright fixture"),
+            format!("{who} recorded no transitions for machine `{machine}`; {wiring}"),
         ));
         return respond(Outcome::Unknown, scope, diagnostics);
     }
@@ -361,7 +453,7 @@ fn judge(
         .map(|e| format!("{} --{}--> {}", e.from, e.event, e.to))
         .collect();
     let mut summary = format!(
-        "tests exercised {}/{total} transitions ({:.0}%) in {} observed steps",
+        "{who} exercised {}/{total} transitions ({:.0}%) in {} observed steps",
         covered.len(),
         ratio * 100.0,
         observed.len()

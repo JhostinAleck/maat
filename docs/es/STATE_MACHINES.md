@@ -112,3 +112,24 @@ config = { machine = "machines/checkout.json", run = ["pnpm", "exec", "playwrigh
 El nivel de garantía es `tested`. La CI del propio MAAT ejecuta esta cadena sobre una app de demostración con XState real y Chromium al 100% de cobertura, y una prueba diferencial ejecuta actores reales de XState con eventos y guards aleatorios para comprobar que el modelo de MAAT permite cada transición que XState realmente hace.
 
 El crate de Rust no depende de Node para esta garantía: `crates/maat-machines/tests/fixtures/xstate-golden.json` guarda miles de trazas grabadas con XState real, y una prueba en Rust las reproduce en ambas direcciones. Cada paso que dio XState debe estar permitido por el modelo de MAAT, y cada transición del modelo de MAAT debe aparecer en alguna traza real. Las pruebas del paquete fallan si el corpus queda desactualizado; se regenera con `MAAT_UPDATE_GOLDEN=1 pnpm test` en `packages/maat-playwright`. Las trazas registran cada evento enviado, incluidos los que XState ignora, así que también se atrapa un movimiento que MAAT forzaría y XState no hace. Este corpus encontró dos bugs semánticos: MAAT aceptaba eventos externos en configuraciones transitorias, y trataba las transiciones en conflicto como una elección libre, cuando XState, igual que SCXML, prefiere la transición cuyo origen es más profundo y, si no, la primera en orden de documento.
+
+## Conformidad en producción
+
+Las pruebas muestran lo que ejercitó una suite; la telemetría muestra lo que hicieron los usuarios. Registra las transiciones como eventos de spans de OpenTelemetry y verifica los spans exportados contra el modelo:
+
+```ts
+import { trace } from "@opentelemetry/api";
+import { maatInspector, spanSink } from "@maat/playwright/trace";
+
+createActor(orderMachine, { inspect: maatInspector(spanSink(() => trace.getActiveSpan())) });
+```
+
+```toml
+[rules."conformance.production"]
+plugin = "conformance"
+requirement = "recommended"
+config = { machine = "src/order.json", otlp = ["telemetry/"] }
+```
+
+Cada transición se convierte en un evento `maat.transition` con `maat.machine`, `maat.from`, `maat.event`, `maat.to` y `maat.session`. `otlp` nombra archivos OTLP/JSON, o directorios de archivos `.json` y `.jsonl`, como los que escribe el exportador de archivos del OpenTelemetry Collector. Las ejecuciones se agrupan por sesión (o por trace id) y se ordenan por tiempo, y luego se siguen a través del modelo igual que las ejecuciones grabadas en pruebas. Una divergencia hace fallar la regla; sin transiciones el resultado es `unknown`; el nivel de garantía de la evidencia es `runtime_observed`. Las pruebas de MAAT producen el OTLP/JSON con el propio SDK de OpenTelemetry. Una regla usa `run` u `otlp`, nunca ambos.
+

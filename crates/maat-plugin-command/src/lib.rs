@@ -1,4 +1,5 @@
 pub mod conformance;
+pub mod otlp;
 pub mod smt;
 
 use std::io::Read;

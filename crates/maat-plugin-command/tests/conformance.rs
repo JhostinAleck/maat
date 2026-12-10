@@ -218,3 +218,118 @@ fn history_is_checked_along_the_whole_run_not_step_by_step() {
     );
     assert!(messages(&res).contains("went from `paused` to `playing.normal` on `RESUME`"));
 }
+
+fn otel_event(session: &str, at: u64, from: &str, event: &str, to: &str) -> Value {
+    let attr = |k: &str, v: &str| json!({ "key": k, "value": { "stringValue": v } });
+    json!({
+        "timeUnixNano": at.to_string(),
+        "name": "maat.transition",
+        "attributes": [attr("maat.machine", "order"), attr("maat.from", from), attr("maat.event", event), attr("maat.to", to), attr("maat.session", session)]
+    })
+}
+
+fn otlp(events: Vec<Value>) -> Value {
+    json!({ "resourceSpans": [{
+        "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "shop" } }] },
+        "scopeSpans": [{ "scope": { "name": "shop" }, "spans": [{
+            "traceId": "5b8efff798038103d269b633813fc60c", "spanId": "eee19b7ec3c1b174", "name": "checkout",
+            "events": events
+        }]}]
+    }]})
+}
+
+fn telemetry(dir: &tempfile::TempDir, files: &[(&str, String)], entries: Value) -> VerifyResponse {
+    std::fs::create_dir_all(dir.path().join("telemetry")).unwrap();
+    for (name, text) in files {
+        std::fs::write(dir.path().join("telemetry").join(name), text).unwrap();
+    }
+    verify(&VerifyRequest {
+        protocol: PROTOCOL_VERSION,
+        rule: RuleId::new("conformance.production").unwrap(),
+        config: json!({ "machine": "machines/order.json", "otlp": entries }),
+        root: dir.path().to_string_lossy().into_owned(),
+        exclude: vec![],
+    })
+}
+
+#[test]
+fn exported_telemetry_is_checked_as_runtime_observation() {
+    let dir = repo();
+    let interleaved = otlp(vec![
+        otel_event("b", 30, "payment.pending", "PAY", "paid"),
+        otel_event("a", 10, "cart", "CHECKOUT", "payment.pending"),
+        otel_event("b", 20, "cart", "CHECKOUT", "payment.pending"),
+        otel_event("a", 40, "payment.pending", "PAY", "paid"),
+    ]);
+    let later = otlp(vec![otel_event("a", 50, "paid", "SHIP", "shipped")]);
+    let jsonl = format!("{interleaved}\n{later}\n");
+    let res = telemetry(
+        &dir,
+        &[("export.jsonl", jsonl), ("readme.md", "x".into())],
+        json!(["telemetry"]),
+    );
+    assert_eq!(
+        (res.outcome, res.assurance),
+        (Outcome::Passed, Assurance::RuntimeObserved),
+        "{}",
+        messages(&res)
+    );
+    assert!(
+        messages(&res).contains("the running app exercised 3/3 transitions"),
+        "{}",
+        messages(&res)
+    );
+    assert_eq!(
+        res.scope.paths,
+        ["machines/order.json", "telemetry/export.jsonl"]
+    );
+    assert!(
+        res.scope
+            .assumptions
+            .iter()
+            .any(|a| a.contains("exported telemetry"))
+    );
+}
+
+#[test]
+fn telemetry_showing_a_forbidden_transition_fails() {
+    let dir = repo();
+    let shortcut = otlp(vec![otel_event("a", 1, "cart", "SHIP", "shipped")]);
+    let res = telemetry(
+        &dir,
+        &[("t.json", shortcut.to_string())],
+        json!(["telemetry/t.json"]),
+    );
+    assert_eq!(res.outcome, Outcome::Failed);
+    assert!(
+        messages(&res).contains("went from `cart` to `shipped` on `SHIP`"),
+        "{}",
+        messages(&res)
+    );
+}
+
+#[test]
+fn telemetry_without_transitions_or_with_bad_paths_never_passes() {
+    let dir = repo();
+    let other = json!({ "resourceSpans": [{ "scopeSpans": [{ "spans": [{ "traceId": "x", "events": [{ "name": "exception" }, { "name": "maat.transition", "attributes": [] }] }] }] }] });
+    let res = telemetry(&dir, &[("t.json", other.to_string())], json!(["telemetry"]));
+    assert_eq!(res.outcome, Outcome::Unknown);
+    assert!(messages(&res).contains("1 malformed"), "{}", messages(&res));
+    assert!(messages(&res).contains("spanSink"), "{}", messages(&res));
+    assert_eq!(
+        telemetry(&dir, &[], json!(["../outside"])).outcome,
+        Outcome::Error
+    );
+    assert_eq!(
+        telemetry(&dir, &[], json!(["telemetry/missing.json"])).outcome,
+        Outcome::Error
+    );
+    let both = verify(&VerifyRequest {
+        protocol: PROTOCOL_VERSION,
+        rule: RuleId::new("conformance.production").unwrap(),
+        config: json!({ "machine": "machines/order.json", "otlp": ["telemetry"], "run": ["true"] }),
+        root: dir.path().to_string_lossy().into_owned(),
+        exclude: vec![],
+    });
+    assert_eq!(both.outcome, Outcome::Error);
+}
