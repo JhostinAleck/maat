@@ -31,13 +31,49 @@ pub struct LeanOutput {
 pub fn read_output(text: &str) -> LeanOutput {
     let mut out = LeanOutput::default();
     for line in text.lines().map(str::trim) {
-        if line.contains("declaration uses 'sorry'") {
+        if line.contains("declaration uses") && line.contains("sorry") {
             out.sorries.push(line.to_owned());
         } else if line.contains(": error:") || line.starts_with("error:") {
             out.errors.push(line.to_owned());
         }
     }
     out
+}
+
+fn code(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut depth = 0usize;
+    let mut chars = source.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek().copied()) {
+            ('/', Some('-')) => {
+                chars.next();
+                depth += 1;
+            }
+            ('-', Some('/')) if depth > 0 => {
+                chars.next();
+                depth -= 1;
+            }
+            ('-', Some('-')) if depth == 0 => {
+                for skipped in chars.by_ref() {
+                    if skipped == '\n' {
+                        out.push('\n');
+                        break;
+                    }
+                }
+            }
+            _ if depth > 0 => {}
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+pub fn sorries(source: &str) -> usize {
+    code(source)
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.' || c == '\''))
+        .filter(|word| *word == "sorry")
+        .count()
 }
 
 pub fn axioms(source: &str) -> Vec<String> {
@@ -125,6 +161,41 @@ fn judge(
     (outcome, diagnostics)
 }
 
+fn source_findings(root: &Path, sources: &[String], allow_axioms: bool) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for file in sources {
+        match confined(root, file).map(std::fs::read_to_string) {
+            Some(Ok(text)) => {
+                if sorries(&text) > 0 {
+                    let mut d = at(
+                        file,
+                        Severity::Error,
+                        format!(
+                            "`{file}` contains `sorry`: a statement is accepted without a proof"
+                        ),
+                    );
+                    d.help = Some("Replace every `sorry` with a proof.".into());
+                    diagnostics.push(d);
+                }
+                if allow_axioms {
+                    continue;
+                }
+                diagnostics.extend(axioms(&text).into_iter().map(|a| {
+                    let mut d = at(file, Severity::Error, format!("`{a}` assumes a statement instead of proving it"));
+                    d.help = Some("Prove it as a theorem, or set allow_axioms = true if the assumption is intended.".into());
+                    d
+                }));
+            }
+            Some(Err(_)) | None => diagnostics.push(at(
+                file,
+                Severity::Error,
+                format!("`{file}` is not a readable file inside the repository"),
+            )),
+        }
+    }
+    diagnostics
+}
+
 pub fn verify(request: &VerifyRequest) -> VerifyResponse {
     let fail = |message: String| {
         respond_with(
@@ -177,24 +248,7 @@ pub fn verify(request: &VerifyRequest) -> VerifyResponse {
     if sources.is_empty() {
         return fail("no .lean file to check".into());
     }
-    let mut diagnostics = Vec::new();
-    for file in &sources {
-        match confined(root, file).map(std::fs::read_to_string) {
-            Some(Ok(text)) if !config.allow_axioms => {
-                diagnostics.extend(axioms(&text).into_iter().map(|a| {
-                    let mut d = at(file, Severity::Error, format!("`{a}` assumes a statement instead of proving it"));
-                    d.help = Some("Prove it as a theorem, or set allow_axioms = true if the assumption is intended.".into());
-                    d
-                }));
-            }
-            Some(Ok(_)) => {}
-            Some(Err(_)) | None => diagnostics.push(at(
-                file,
-                Severity::Error,
-                format!("`{file}` is not a readable file inside the repository"),
-            )),
-        }
-    }
+    let mut diagnostics = source_findings(root, &sources, config.allow_axioms);
     let mut outcome = if diagnostics.is_empty() {
         Outcome::Passed
     } else {

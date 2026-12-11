@@ -136,7 +136,7 @@ requirement = "mandatory"
 config = { files = ["proofs"] }
 ```
 
-Use `files` (Lean files or directories, each checked with `lean`) or `project` (a Lake project, built with `lake build`). Errors fail the rule, and so does `sorry`, because Lean accepts a statement with `sorry` without a proof. A top-level `axiom` fails too, since it assumes what it should prove, unless `allow_axioms = true`.
+Use `files` (Lean files or directories, each checked with `lean`) or `project` (a Lake project, built with `lake build`). Errors fail the rule, and so does `sorry`, because Lean accepts a statement with `sorry` without a proof; MAAT detects it both in Lean's output and in the source outside comments, since Lean has changed the wording of that warning before. A top-level `axiom` fails too, since it assumes what it should prove, unless `allow_axioms = true`.
 
 `maat plugin exec alloy` runs every command of Alloy 6 models and records `bounded_checked` evidence, because Alloy searches only up to each command's scope:
 

@@ -41,6 +41,19 @@ fn lean_output_and_axioms_are_read() {
     assert_eq!(out.sorries.len(), 1);
     assert_eq!(out.errors, ["Proofs.lean:5:0: error: type mismatch"]);
     assert_eq!(
+        lean::read_output("a.lean:1:8: warning: declaration uses `sorry`")
+            .sorries
+            .len(),
+        1
+    );
+    assert_eq!(
+        lean::sorries(
+            "theorem t : True := by\n  sorry -- sorry here\n/- a sorry in /- nested -/ comment -/\ndef sorry_count := 1\n"
+        ),
+        1
+    );
+    assert_eq!(lean::sorries("-- sorry\ntheorem t : True := trivial"), 0);
+    assert_eq!(
         lean::axioms("theorem a : True := trivial\naxiom cheat : 1 = 2\n  private axiom x : False"),
         ["axiom cheat :", "private axiom x"]
     );
