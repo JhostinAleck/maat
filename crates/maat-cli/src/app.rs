@@ -101,6 +101,8 @@ enum Command {
     Plugin(PluginCommand),
     #[command(subcommand, hide = true)]
     Sandbox(SandboxCommand),
+    #[command(subcommand, about = "Manage the key that signs evidence")]
+    Key(KeyCommand),
     #[command(about = "Print the JSON Schema of a MAAT document")]
     Schema {
         #[arg(value_parser = clap::builder::PossibleValuesParser::new(schema::NAMES))]
@@ -169,6 +171,24 @@ enum PluginCommand {
         #[arg(value_parser = ["architecture", "command", "conformance", "features", "machines", "smt"])]
         name: String,
     },
+}
+
+#[derive(Debug, Subcommand)]
+enum KeyCommand {
+    #[command(
+        about = "Create a signing key (never commit it) and print the public key to trust in policy"
+    )]
+    Generate {
+        #[arg(
+            long,
+            help = "Where to write the private key (default: ~/.config/maat/signing.key)"
+        )]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        force: bool,
+    },
+    #[command(about = "Print the public key of the configured signing key")]
+    Show,
 }
 
 #[derive(Debug, Subcommand)]
@@ -335,6 +355,7 @@ fn run(cli: Cli) -> Result<u8> {
             Ok(EXIT_OK)
         }
         Command::Plugin(PluginCommand::Exec { name }) => run_bundled_plugin(&name),
+        Command::Key(command) => run_key(command),
         Command::Sandbox(SandboxCommand::Exec {
             read,
             write,
@@ -430,6 +451,29 @@ fn run_gate(
     let report = evaluate_gate(&workspace, &policy, &subject, &request, today)?;
     emit(format, &report, render::gate)?;
     Ok(exit_for_verdict(report.decision.verdict))
+}
+
+fn run_key(command: KeyCommand) -> Result<u8> {
+    let mut out = std::io::stdout().lock();
+    match command {
+        KeyCommand::Generate { out: path, force } => {
+            let path = path.unwrap_or_else(maat_engine::signing::default_key_file);
+            let public = maat_engine::signing::generate(&path, force)?;
+            writeln!(
+                out,
+                "wrote {}\ntrust it in policy:\n[signing]\ntrusted_keys = [\"{public}\"]",
+                path.display()
+            )?;
+        }
+        KeyCommand::Show => match maat_engine::signing::load_signer()? {
+            Some(signer) => writeln!(out, "{}", signer.public())?,
+            None => anyhow::bail!(
+                "no signing key: set {} or run `maat key generate`",
+                maat_engine::signing::KEY_ENV
+            ),
+        },
+    }
+    Ok(EXIT_OK)
 }
 
 fn run_policy(dir: &Path, command: PolicyCommand, format: Format) -> Result<u8> {

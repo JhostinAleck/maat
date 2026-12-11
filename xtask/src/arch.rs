@@ -104,6 +104,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "maat-machines",
             "maat-routines",
             "maat-wasm",
+            "ed25519-dalek",
+            "getrandom",
             "serde",
             "serde_json",
             "schemars",

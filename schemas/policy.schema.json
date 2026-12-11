@@ -85,6 +85,16 @@
         }
       }
     },
+    "signing": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SigningSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "version": {
       "type": "integer",
       "format": "uint32",
@@ -361,6 +371,22 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SigningSpec": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "trusted_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false

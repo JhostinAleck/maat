@@ -161,6 +161,16 @@
           "$ref": "#/$defs/Scope",
           "default": {}
         },
+        "signature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceSignature"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "subject": {
           "$ref": "#/$defs/Subject"
         },
@@ -180,6 +190,22 @@
         "outcome",
         "duration_ms",
         "recorded_at_ms"
+      ]
+    },
+    "EvidenceSignature": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "signature"
       ]
     },
     "FeatureId": {

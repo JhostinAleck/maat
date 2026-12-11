@@ -90,8 +90,12 @@ pub fn check(
     });
 
     let store = EvidenceStore::open(&workspace.root);
+    let signer = crate::signing::load_signer()?;
     let mut results = Vec::with_capacity(rules.len());
-    for (rule, evidence) in rules.iter().zip(evidence) {
+    for (rule, mut evidence) in rules.iter().zip(evidence) {
+        if let Some(signer) = &signer {
+            signer.sign(&mut evidence);
+        }
         let stored = store.put(&evidence)?;
         let stored_at = stored
             .strip_prefix(&workspace.root)
@@ -160,6 +164,7 @@ fn placeholder() -> Digest {
 pub fn evidence_id(evidence: &Evidence) -> Digest {
     let mut unsealed = evidence.clone();
     unsealed.id = placeholder();
+    unsealed.signature = None;
     let bytes = serde_json::to_vec(&unsealed).unwrap_or_default();
     sha256(&[&bytes])
 }
@@ -214,6 +219,7 @@ fn base(
             ],
             cwd: None,
         }),
+        signature: None,
     }
 }
 

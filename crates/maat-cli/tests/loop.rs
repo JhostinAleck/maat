@@ -1045,3 +1045,102 @@ fn the_policy_can_be_edited_from_the_ui_only_with_its_session_token() {
         "the edit is still a weakening that needs approval in CI"
     );
 }
+
+fn signed(root: &Path, key: Option<&Path>, args: &[&str]) -> (i32, serde_json::Value) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_maat"));
+    command
+        .args(args)
+        .args(["--format", "json"])
+        .current_dir(root)
+        .env_remove("MAAT_SIGNING_KEY");
+    match key {
+        Some(path) => command.env("MAAT_SIGNING_KEY_FILE", path),
+        None => command.env("MAAT_SIGNING_KEY_FILE", root.join("no-such-key")),
+    };
+    let out = command.output().unwrap();
+    let value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&out.stderr)));
+    (out.status.code().unwrap(), value)
+}
+
+#[test]
+fn stored_evidence_counts_only_when_signed_by_a_trusted_key() {
+    let repo = Repo::new();
+    fix(&repo);
+    let keys = tempfile::tempdir().unwrap();
+    let (trusted_key, other_key) = (keys.path().join("ci.key"), keys.path().join("laptop.key"));
+    let generate = |path: &Path| {
+        let out = Command::new(env!("CARGO_BIN_EXE_maat"))
+            .args(["key", "generate", "--out"])
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let text = String::from_utf8(out.stdout).unwrap();
+        text.split('"').nth(1).unwrap().to_owned()
+    };
+    let public = generate(&trusted_key);
+    generate(&other_key);
+    let policy = std::fs::read_to_string(repo.root().join(".maat/maat.toml")).unwrap();
+    repo.write(
+        ".maat/maat.toml",
+        &format!("{policy}\n[signing]\nrequired = true\ntrusted_keys = [\"{public}\"]\n"),
+    );
+    repo.commit("require signed evidence");
+    let root = repo.root();
+
+    signed(root, None, &["check"]);
+    let (code, gate) = signed(root, None, &["gate", "evaluate", "merge"]);
+    assert_ne!(code, 0, "unsigned evidence does not count: {gate:#}");
+    assert!(
+        gate["rejected_evidence_files"][0]
+            .as_str()
+            .unwrap()
+            .contains("not signed")
+    );
+
+    std::fs::remove_dir_all(root.join(".maat/evidence")).unwrap();
+    signed(root, Some(&other_key), &["check"]);
+    let (code, gate) = signed(root, None, &["gate", "evaluate", "merge"]);
+    assert_ne!(code, 0);
+    assert!(
+        gate["rejected_evidence_files"][0]
+            .as_str()
+            .unwrap()
+            .contains("does not trust")
+    );
+
+    std::fs::remove_dir_all(root.join(".maat/evidence")).unwrap();
+    let (_, report) = signed(root, Some(&trusted_key), &["check"]);
+    assert_eq!(
+        report["results"][0]["evidence"]["signature"]["key"],
+        public.as_str()
+    );
+    let (code, gate) = signed(root, None, &["gate", "evaluate", "merge"]);
+    assert_eq!(
+        code, 0,
+        "evidence signed by the trusted key is accepted without recomputing: {gate:#}"
+    );
+
+    let stored = root.join(report["results"][0]["stored_at"].as_str().unwrap());
+    let text = std::fs::read_to_string(&stored).unwrap();
+    let sig = report["results"][0]["evidence"]["signature"]["signature"]
+        .as_str()
+        .unwrap();
+    let flipped = format!(
+        "{}{}",
+        if sig.starts_with('0') { '1' } else { '0' },
+        &sig[1..]
+    );
+    std::fs::write(&stored, text.replace(sig, &flipped)).unwrap();
+    let (code, gate) = signed(root, None, &["gate", "evaluate", "merge"]);
+    assert_ne!(code, 0, "a forged signature is rejected: {gate:#}");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_maat"))
+        .args(["key", "show"])
+        .env("MAAT_SIGNING_KEY_FILE", &trusted_key)
+        .env_remove("MAAT_SIGNING_KEY")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), public);
+}

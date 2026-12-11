@@ -59,7 +59,24 @@ pub fn evaluate_gate(
     let (evidence, rejected_files) = match request.source {
         EvidenceSource::Store => {
             let loaded = EvidenceStore::open(&workspace.root).for_subject(subject)?;
-            (loaded.evidence, loaded.rejected)
+            let mut rejected = loaded.rejected;
+            let evidence = if policy.signing.required {
+                let trusted = &policy.signing.trusted_keys;
+                loaded
+                    .evidence
+                    .into_iter()
+                    .filter(|e| match crate::signing::verify(e, trusted) {
+                        Ok(()) => true,
+                        Err(reason) => {
+                            rejected.push(format!("{} for {}: {reason}", e.id, e.rule));
+                            false
+                        }
+                    })
+                    .collect()
+            } else {
+                loaded.evidence
+            };
+            (evidence, rejected)
         }
         EvidenceSource::Fresh { maat_exe } => {
             let rules = spec.requires.iter().map(|r| r.rule.clone()).collect();

@@ -66,6 +66,7 @@ fn evidence(rule: &str, outcome: Outcome, message: &str, id: u8, commit: u8) -> 
             command: vec!["maat".into(), "check".into()],
             cwd: None,
         }),
+        signature: None,
     }
 }
 

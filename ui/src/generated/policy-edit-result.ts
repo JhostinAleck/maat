@@ -55,6 +55,13 @@ export type Weakening =
       changes: ProtectedChanges;
       kind: "protection_relaxed";
       paths: string[];
+    }
+  | {
+      kind: "signatures_no_longer_required";
+    }
+  | {
+      key: string;
+      kind: "signer_trusted";
     };
 export type RuleId = string;
 export type Requirement = "recommended" | "mandatory";

@@ -91,6 +91,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 - UI editing: `maat ui --edit` changes rule levels and adds exceptions with a preview of weakenings, behind a per-session token.
 - WebAssembly plugins: run in wasmi with WASI, read-only repository and nothing else, on every platform ([ADR-0024](adr/0024-webassembly-plugins.md)).
 
+## 11. Signed evidence (done)
+
+- `maat key generate`, Ed25519 signatures on evidence and `[signing]` in policy, so gates can accept evidence produced on a trusted machine without recomputing it ([ADR-0025](adr/0025-signed-evidence.md)).
+
 ## Later
 
-Signed evidence, adapters for Lean and Alloy, and a WASI preview 2 component interface for plugins.
+Adapters for Lean and Alloy, and a WASI preview 2 component interface for plugins.

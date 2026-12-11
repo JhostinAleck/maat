@@ -1,0 +1,14 @@
+version = 1
+id = "evidence.signing"
+title = "Sign evidence"
+description = "Evidence is signed with Ed25519, and gates can require a signature from a key the policy trusts."
+owner = "maat-core"
+risk = "critical"
+actors = ["ci", "developer"]
+
+rules = ["tests.rust"]
+
+[anchors]
+files = ["crates/maat-engine/src/signing.rs", "docs/adr/0025-signed-evidence.md"]
+tests = ["crates/maat-cli/tests/loop.rs"]
+contains = [{ path = "crates/maat-cli/tests/loop.rs", text = "fn stored_evidence_counts_only_when_signed_by_a_trusted_key" }]

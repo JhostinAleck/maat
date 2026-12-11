@@ -170,6 +170,15 @@ pub struct Evidence {
     pub artifacts: Vec<Artifact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reproduce: Option<Reproduction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<EvidenceSignature>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceSignature {
+    pub key: String,
+    pub signature: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -281,6 +290,7 @@ mod tests {
                 command: vec!["maat".into()],
                 cwd: None,
             }),
+            signature: None,
         }
     }
 

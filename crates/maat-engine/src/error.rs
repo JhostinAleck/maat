@@ -17,6 +17,8 @@ pub enum EngineError {
     ExtendsCycle(String),
     #[error("policy file {0} is outside the repository")]
     OutsideRepository(String),
+    #[error("evidence signing: {0}")]
+    Signing(String),
     #[error("policy package {package}: {message}")]
     Package { package: String, message: String },
     #[error("invalid policy:\n  {}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n  "))]

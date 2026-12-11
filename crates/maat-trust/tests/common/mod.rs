@@ -60,5 +60,6 @@ pub fn evidence(
             command: vec!["maat".into(), "check".into()],
             cwd: None,
         }),
+        signature: None,
     }
 }

@@ -37,6 +37,7 @@ export interface Evidence {
   rule: RuleId;
   schema_version: number;
   scope?: Scope;
+  signature?: EvidenceSignature | null;
   subject: Subject;
   verifier: VerifierRef;
 }
@@ -74,6 +75,10 @@ export interface Scope {
   bounds?: string | null;
   features?: FeatureId[];
   paths?: string[];
+}
+export interface EvidenceSignature {
+  key: string;
+  signature: string;
 }
 export interface VerifierRef {
   engine?: string | null;

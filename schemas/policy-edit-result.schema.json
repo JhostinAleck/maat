@@ -307,6 +307,34 @@
             "paths",
             "changes"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "signatures_no_longer_required"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "signer_trusted"
+            }
+          },
+          "required": [
+            "kind",
+            "key"
+          ]
         }
       ]
     }

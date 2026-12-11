@@ -55,6 +55,10 @@ pub enum Weakening {
         paths: Vec<String>,
         changes: ProtectedChanges,
     },
+    SignaturesNoLongerRequired,
+    SignerTrusted {
+        key: String,
+    },
 }
 
 impl std::fmt::Display for Weakening {
@@ -92,6 +96,10 @@ impl std::fmt::Display for Weakening {
             Self::HookRuleRemoved { event, rule } => {
                 write!(f, "hook `{}` no longer runs `{rule}`", event.as_str())
             }
+            Self::SignaturesNoLongerRequired => {
+                write!(f, "stored evidence no longer has to be signed")
+            }
+            Self::SignerTrusted { key } => write!(f, "evidence signed by `{key}` is now trusted"),
             Self::ProtectionRelaxed { paths, changes } => write!(
                 f,
                 "protection of {} ({changes:?} changes) was removed or relaxed",
@@ -180,6 +188,29 @@ pub fn weakenings(base: &ResolvedPolicy, head: &ResolvedPolicy) -> Vec<Weakening
         }
     }
 
+    verification_weakenings(base, head, &mut found);
+
+    found.into_iter().collect()
+}
+
+fn verification_weakenings(
+    base: &ResolvedPolicy,
+    head: &ResolvedPolicy,
+    found: &mut BTreeSet<Weakening>,
+) {
+    if base.signing.required && !head.signing.required {
+        found.insert(Weakening::SignaturesNoLongerRequired);
+    }
+    if base.signing.required {
+        for key in head
+            .signing
+            .trusted_keys
+            .difference(&base.signing.trusted_keys)
+        {
+            found.insert(Weakening::SignerTrusted { key: key.clone() });
+        }
+    }
+
     for before in &base.protected {
         let mut wanted = before.paths.clone();
         wanted.sort();
@@ -195,6 +226,4 @@ pub fn weakenings(base: &ResolvedPolicy, head: &ResolvedPolicy) -> Vec<Weakening
             });
         }
     }
-
-    found.into_iter().collect()
 }

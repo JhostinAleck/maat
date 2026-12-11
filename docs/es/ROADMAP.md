@@ -91,6 +91,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 - Edición en la UI: `maat ui --edit` cambia el nivel de las reglas y agrega excepciones con una vista previa de los debilitamientos, detrás de un token por sesión.
 - Plugins WebAssembly: corren en wasmi con WASI, con el repositorio en solo lectura y nada más, en todas las plataformas ([ADR-0024](adr/0024-webassembly-plugins.md)).
 
+## 11. Evidencia firmada (hecho)
+
+- `maat key generate`, firmas Ed25519 sobre la evidencia y `[signing]` en la política, para que los gates acepten evidencia producida en una máquina de confianza sin recalcularla ([ADR-0025](adr/0025-signed-evidence.md)).
+
 ## Más adelante
 
-Evidencia firmada, adaptadores para Lean y Alloy, y una interfaz de componentes WASI preview 2 para los plugins.
+Adaptadores para Lean y Alloy, y una interfaz de componentes WASI preview 2 para los plugins.

@@ -512,3 +512,47 @@ fn policy_edits_preserve_the_file_and_resolve() {
     );
     assert!(maat_policy::apply_changes("version = [", &[]).is_err());
 }
+
+#[test]
+fn signing_requirements_only_tighten_across_layers_and_trusting_a_key_is_a_weakening() {
+    let key = |c: char| format!("ed25519:{}", c.to_string().repeat(64));
+    let org = format!(
+        "{ORG}\n[signing]\nrequired = true\ntrusted_keys = [\"{}\"]\n",
+        key('a')
+    );
+    let repo = format!(
+        "version = 1\n[signing]\nrequired = false\ntrusted_keys = [\"{}\"]\n",
+        key('b')
+    );
+    let policy = resolve(
+        &[layer("org.toml", &org), layer("maat.toml", &repo)],
+        today(),
+    )
+    .unwrap();
+    assert!(
+        policy.signing.required,
+        "a later layer cannot turn signatures off"
+    );
+    assert_eq!(policy.signing.trusted_keys.len(), 2);
+
+    let base = resolve(&[layer("org.toml", &org)], today()).unwrap();
+    let found = weakenings(&base, &policy);
+    assert!(found.contains(&Weakening::SignerTrusted { key: key('b') }));
+    let unsigned = resolve(&[layer("org.toml", ORG)], today()).unwrap();
+    assert!(weakenings(&base, &unsigned).contains(&Weakening::SignaturesNoLongerRequired));
+    assert_eq!(
+        weakenings(&unsigned, &base),
+        [],
+        "requiring signatures and trusting nothing new is not a weakening"
+    );
+
+    let bad = layer(
+        "maat.toml",
+        "version = 1\n[signing]\ntrusted_keys = [\"ed25519:XYZ\"]\n",
+    );
+    let errors = resolve(&[layer("org.toml", ORG), bad], today()).unwrap_err();
+    assert!(matches!(
+        errors.as_slice(),
+        [PolicyError::InvalidSigningKey { .. }]
+    ));
+}

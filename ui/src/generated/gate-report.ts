@@ -139,6 +139,13 @@ export type Weakening =
       changes: ProtectedChanges;
       kind: "protection_relaxed";
       paths: string[];
+    }
+  | {
+      kind: "signatures_no_longer_required";
+    }
+  | {
+      key: string;
+      kind: "signer_trusted";
     };
 export type HookEvent = "commit.before" | "merge.before";
 export type ProtectedChanges = "weakening" | "any";
@@ -175,6 +182,7 @@ export interface Evidence {
   rule: RuleId;
   schema_version: number;
   scope?: Scope;
+  signature?: EvidenceSignature | null;
   subject: Subject;
   verifier: VerifierRef;
 }
@@ -212,6 +220,10 @@ export interface Scope {
   bounds?: string | null;
   features?: FeatureId[];
   paths?: string[];
+}
+export interface EvidenceSignature {
+  key: string;
+  signature: string;
 }
 export interface VerifierRef {
   engine?: string | null;

@@ -12,6 +12,7 @@ pub mod protect;
 pub mod routine;
 pub mod sandbox;
 pub mod sarif;
+pub mod signing;
 pub mod store;
 pub mod subject;
 pub mod workspace;

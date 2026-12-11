@@ -60,6 +60,16 @@ extends = [
 
 `maat policy pin --git https://github.com/org/policies --rev main --path maat/base.toml` resolves the branch or tag to a commit, fetches the file and prints this entry. When loading, MAAT uses a cached copy whose digest matches, or fetches the pinned commit with `git` and verifies the digest; any mismatch, a branch instead of a commit, or an unreachable source is an error. New commits in the package repository change nothing until the pin changes, and the change of pin is reviewed like any other policy change. A package can extend only other pinned packages. The cache lives in `MAAT_CACHE_DIR`, `XDG_CACHE_HOME/maat`, `LOCALAPPDATA\maat` or `~/.cache/maat`, and works offline ([ADR-0022](adr/0022-pinned-policy-packages.md)).
 
+## Signed evidence
+
+```toml
+[signing]
+required = true
+trusted_keys = ["ed25519:3f9c…(64 hex)"]
+```
+
+`maat key generate` writes a private key outside the repository (by default `~/.config/maat/signing.key`, mode 0600) and prints the public key to list here; CI can provide the private key through the `MAAT_SIGNING_KEY` secret. With a key configured, `maat check` signs every piece of evidence over its content-derived id. With `required = true`, gates that read stored evidence ignore evidence that is unsigned, signed by an untrusted key, forged or edited, and list it under `rejected_evidence_files`. `required` is true when any layer sets it, `trusted_keys` is the union of all layers, and trusting another key while signatures are required needs approval ([ADR-0025](adr/0025-signed-evidence.md)).
+
 ## Resolution
 
 1. A rule is defined the first time it appears; it must end up with a `plugin` and a `requirement`.

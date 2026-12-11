@@ -68,6 +68,18 @@ pub struct ResolvedProtection {
     pub origin: Origin,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ResolvedSigning {
+    pub required: bool,
+    pub trusted_keys: BTreeSet<String>,
+}
+
+impl ResolvedSigning {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ResolvedPolicy {
     pub plugins: BTreeMap<PluginId, ResolvedPlugin>,
@@ -78,6 +90,8 @@ pub struct ResolvedPolicy {
     pub routines: BTreeMap<RoutineId, RoutineSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub protected: Vec<ResolvedProtection>,
+    #[serde(default, skip_serializing_if = "ResolvedSigning::is_default")]
+    pub signing: ResolvedSigning,
 }
 
 impl ResolvedPolicy {
@@ -148,6 +162,8 @@ pub enum PolicyError {
     },
     #[error("{source_name}: exception for `{rule}` needs a non-empty reason")]
     ExceptionWithoutReason { rule: RuleId, source_name: String },
+    #[error("{source_name}: `{key}` is not a trusted key of the form ed25519:<64 lowercase hex>")]
+    InvalidSigningKey { source_name: String, key: String },
     #[error("{source_name}: invalid protection: {message}")]
     InvalidProtection {
         source_name: String,
@@ -206,6 +222,7 @@ struct Resolver {
     hooks: BTreeMap<HookEvent, BTreeSet<RuleId>>,
     routines: BTreeMap<RoutineId, (RoutineSpec, String)>,
     protected: Vec<ResolvedProtection>,
+    signing: ResolvedSigning,
 }
 
 impl Resolver {
@@ -219,6 +236,19 @@ impl Resolver {
             self.apply_exception(layer, &here, exception, today);
         }
         self.apply_protections(layer, &here);
+        if let Some(signing) = &layer.document.signing {
+            self.signing.required |= signing.required;
+            for key in &signing.trusted_keys {
+                if crate::document::valid_key(key) {
+                    self.signing.trusted_keys.insert(key.clone());
+                } else {
+                    self.errors.push(PolicyError::InvalidSigningKey {
+                        source_name: layer.source.clone(),
+                        key: key.clone(),
+                    });
+                }
+            }
+        }
         for (gate, def) in &layer.document.gates {
             self.gates
                 .entry(gate.clone())
@@ -432,6 +462,7 @@ impl Resolver {
                     .map(|(id, (spec, _))| (id, spec))
                     .collect(),
                 protected: self.protected,
+                signing: self.signing,
             })
         } else {
             Err(self.errors)

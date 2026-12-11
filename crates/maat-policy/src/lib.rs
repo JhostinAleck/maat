@@ -9,12 +9,12 @@ pub use date::Date;
 pub use document::{
     DEFAULT_COOLDOWN_MINUTES, DEFAULT_MAX_ATTEMPTS, ExceptionSpec, Extends, GateDef, HookEvent,
     Isolation, PackageRef, PluginSpec, PolicyDocument, ProtectedChanges, ProtectionSpec,
-    RoutineSpec, RuleSpec, parse,
+    RoutineSpec, RuleSpec, SigningSpec, parse, valid_key,
 };
 pub use edit::{PolicyChange, apply_changes};
 pub use protect::{FileDiff, FileStatus, ProtectedChange, is_protected, protected_changes};
 pub use resolve::{
     Layer, Origin, PolicyError, ResolvedException, ResolvedPlugin, ResolvedPolicy,
-    ResolvedProtection, ResolvedRule, resolve,
+    ResolvedProtection, ResolvedRule, ResolvedSigning, resolve,
 };
 pub use weakening::{Weakening, weakenings};
