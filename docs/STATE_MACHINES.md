@@ -78,7 +78,7 @@ maat machine paths machines/order.json --format json
 
 ## Model checking with TLA+
 
-`maat machine export machines/order.json --out tla --forbidden shipped` writes `Maat_order.tla` and `Maat_order.cfg`: the configurations MAAT found as the values of `state`, one `Step` per transition, final states that stay put, `Allowed` as an invariant built from the `forbidden` patterns, and deadlock checking for dead ends. `java -cp tla2tools.jar tlc2.TLC -config Maat_order.cfg Maat_order.tla` then checks the same graph independently. Guards are nondeterministic, as in MAAT. MAAT's CI runs TLC on every fixture and requires it to find exactly as many distinct states as MAAT and to report a violated `Allowed` when a reachable state is forbidden. Reachability (`must_reach`) stays MAAT's check, because it asks whether some path exists rather than what holds on every path.
+`maat machine export machines/order.json --out tla --forbidden shipped` writes `Maat_order.tla` and `Maat_order.cfg`: the configurations MAAT found as the values of `state`, one `Step` per transition, final states that stay put, `Allowed` as an invariant built from the `forbidden` patterns, and deadlock checking for dead ends. `java -cp tla2tools.jar tlc2.TLC -config Maat_order.cfg Maat_order.tla` then checks the same graph independently. Guards are nondeterministic, as in MAAT. MAAT's CI runs TLC 1.7.4 on every fixture and requires it to find exactly as many distinct states as MAAT and to report a violated `Allowed` when a reachable state is forbidden. Reachability (`must_reach`) stays MAAT's check, because it asks whether some path exists rather than what holds on every path.
 
 ## In the feature map and the UI
 
