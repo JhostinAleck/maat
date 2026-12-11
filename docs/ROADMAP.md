@@ -95,6 +95,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - `maat key generate`, Ed25519 signatures on evidence and `[signing]` in policy, so gates can accept evidence produced on a trusted machine without recomputing it ([ADR-0025](adr/0025-signed-evidence.md)).
 
+## 12. Lean and Alloy (done)
+
+- The `lean` plugin checks proofs and rejects `sorry` and unintended axioms; the `alloy` plugin checks models within scope and attaches counterexamples. Both run against real tools in CI.
+
 ## Later
 
-Adapters for Lean and Alloy, and a WASI preview 2 component interface for plugins.
+A WASI preview 2 component interface for plugins.

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,12 +50,12 @@ function conformance(payload: Uint8Array): {
     root,
     exclude: [],
   };
-  return JSON.parse(
-    execFileSync(maat ?? "", ["plugin", "exec", "conformance"], {
-      input: JSON.stringify(request),
-      encoding: "utf8",
-    }),
-  ) as never;
+  const output = execFileSync(maat ?? "", ["plugin", "exec", "conformance"], {
+    input: JSON.stringify(request),
+    encoding: "utf8",
+  });
+  rmSync(root, { recursive: true, force: true });
+  return JSON.parse(output) as never;
 }
 
 test("spanSink records transitions as span events", () => {

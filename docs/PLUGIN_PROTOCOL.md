@@ -125,6 +125,30 @@ config = { files = ["proofs"] }
 
 An unexpected `sat` fails with the solver's model as the counterexample. `unknown` makes the result `unknown`; a solver error, an unsupported command, no answer, or a path outside the repository make it `error`. `examples/layered-app/proofs/discount.smt2` proves that a discount of at most half the subtotal never makes a total negative; MAAT's nightly routine checks it.
 
+## The lean and alloy plugins
+
+`maat plugin exec lean` checks Lean 4 proofs and records `proven` evidence:
+
+```toml
+[rules."proofs.pricing"]
+plugin = "lean"
+requirement = "mandatory"
+config = { files = ["proofs"] }
+```
+
+Use `files` (Lean files or directories, each checked with `lean`) or `project` (a Lake project, built with `lake build`). Errors fail the rule, and so does `sorry`, because Lean accepts a statement with `sorry` without a proof. A top-level `axiom` fails too, since it assumes what it should prove, unless `allow_axioms = true`.
+
+`maat plugin exec alloy` runs every command of Alloy 6 models and records `bounded_checked` evidence, because Alloy searches only up to each command's scope:
+
+```toml
+[rules."models.accounts"]
+plugin = "alloy"
+requirement = "recommended"
+config = { files = ["models"], command = ["java", "-jar", "/opt/alloy/org.alloytools.alloy.dist.jar"] }
+```
+
+A `check` must find no counterexample and a `run` must find an instance (or none, when the model says `expect 0`). A counterexample fails the rule and is attached as the instance Alloy found. MAAT's CI installs pinned Lean (elan 4.5.0, Lean 4.36.0) and Alloy 6.2.0, verified by sha256, and requires these tests.
+
 ## The command plugin
 
 `maat plugin exec command` runs a declared command, typically a test suite, and records `tested` evidence:

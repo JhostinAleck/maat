@@ -168,7 +168,7 @@ enum PluginCommand {
         about = "Run a bundled plugin: reads a VerifyRequest on stdin, writes a VerifyResponse"
     )]
     Exec {
-        #[arg(value_parser = ["architecture", "command", "conformance", "features", "machines", "smt"])]
+        #[arg(value_parser = ["alloy", "architecture", "command", "conformance", "features", "lean", "machines", "smt"])]
         name: String,
     },
 }
@@ -640,6 +640,8 @@ fn run_bundled_plugin(name: &str) -> Result<u8> {
         "command" => maat_plugin_command::verify(&request),
         "conformance" => maat_plugin_command::conformance::verify(&request),
         "smt" => maat_plugin_command::smt::verify(&request),
+        "lean" => maat_plugin_command::lean::verify(&request),
+        "alloy" => maat_plugin_command::alloy::verify(&request),
         "machines" => maat_engine::machine::verify(&request),
         _ => maat_plugin_architecture::verify(&request),
     };

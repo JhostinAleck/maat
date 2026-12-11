@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,10 +21,12 @@ else console.log(${JSON.stringify(JSON.stringify({ workflow_runs: runs }))});
 `,
   );
   chmodSync(fake, 0o755);
-  return spawnSync("node", [script], {
+  const result = spawnSync("node", [script], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, MAAT_AUDIT_REPO: "o/r" },
     encoding: "utf8",
   });
+  rmSync(dir, { recursive: true, force: true });
+  return result;
 }
 
 const skip = { skip: process.platform === "win32" };

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -64,4 +64,5 @@ test("one mission per finding, later attempts log to it, escalation is recorded"
     assert.equal(c.session, null, "never act on behalf of a live agent session");
     assert.equal(c.cwd, join(dir, "home"), "never run from a directory an agent session could match");
   }
+  rmSync(dir, { recursive: true, force: true });
 });

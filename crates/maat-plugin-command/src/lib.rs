@@ -1,4 +1,6 @@
+pub mod alloy;
 pub mod conformance;
+pub mod lean;
 pub mod otlp;
 pub mod smt;
 

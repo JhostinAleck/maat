@@ -95,6 +95,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - `maat key generate`, firmas Ed25519 sobre la evidencia y `[signing]` en la política, para que los gates acepten evidencia producida en una máquina de confianza sin recalcularla ([ADR-0025](adr/0025-signed-evidence.md)).
 
+## 12. Lean y Alloy (hecho)
+
+- El plugin `lean` verifica demostraciones y rechaza `sorry` y los axiomas no intencionados; el plugin `alloy` verifica modelos dentro de su alcance y adjunta los contraejemplos. Ambos corren contra las herramientas reales en la CI.
+
 ## Más adelante
 
-Adaptadores para Lean y Alloy, y una interfaz de componentes WASI preview 2 para los plugins.
+Una interfaz de componentes WASI preview 2 para los plugins.
