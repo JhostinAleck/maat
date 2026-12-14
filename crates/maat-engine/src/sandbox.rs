@@ -6,11 +6,32 @@ use maat_policy::{Isolation, PluginSpec};
 
 pub const UNAVAILABLE_MARKER: &str = "maat-sandbox: unavailable:";
 const MACOS_LAUNCHER: &str = "/usr/bin/sandbox-exec";
+/// Mach services a confined command-line tool may look up: logging, change
+/// notifications and user and group lookups. Every other service, including
+/// the keychain, the pasteboard, preferences and launchd, is denied.
+const MACOS_SERVICES: &[&str] = &[
+    "com.apple.system.logger",
+    "com.apple.logd",
+    "com.apple.diagnosticd",
+    "com.apple.system.notification_center",
+    "com.apple.system.opendirectoryd.libinfo",
+    "com.apple.system.DirectoryService.libinfo_v1",
+];
+/// Added when the plugin may use the network: name resolution and
+/// certificate evaluation.
+const MACOS_NETWORK_SERVICES: &[&str] = &[
+    "com.apple.dnssd.service",
+    "com.apple.SystemConfiguration.DNSConfiguration",
+    "com.apple.SystemConfiguration.configd",
+    "com.apple.trustd",
+    "com.apple.trustd.agent",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
     MacOs,
     Linux,
+    Windows,
     Other,
 }
 
@@ -19,6 +40,8 @@ pub const fn platform() -> Platform {
         Platform::MacOs
     } else if cfg!(target_os = "linux") {
         Platform::Linux
+    } else if cfg!(windows) {
+        Platform::Windows
     } else {
         Platform::Other
     }
@@ -105,14 +128,31 @@ pub fn macos_profile(c: &Confinement) -> String {
     let _ = writeln!(profile, "(deny file-read*{})", subpaths(&c.hidden));
     let readable: Vec<PathBuf> = c.read.iter().chain(&c.write).cloned().collect();
     let _ = writeln!(profile, "(allow file-read*{})", subpaths(&readable));
+    profile.push_str("(deny mach-lookup)\n(allow mach-lookup");
+    let services = MACOS_SERVICES.iter().chain(if c.network {
+        MACOS_NETWORK_SERVICES
+    } else {
+        &[]
+    });
+    for service in services {
+        let _ = write!(profile, " (global-name \"{service}\")");
+    }
+    profile.push_str(")\n");
     profile.push_str(
-        "(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\"))\n",
+        "(deny mach-register)\n\
+         (deny ipc-posix-shm-write*)\n\
+         (deny ipc-posix-shm-read* (require-not (ipc-posix-name \"apple.shm.notification_center\")))\n\
+         (deny ipc-sysv*)\n\
+         (deny appleevent-send)\n\
+         (deny distributed-notification-post)\n\
+         (deny signal (require-not (target same-sandbox)))\n\
+         (deny process-info*)\n\
+         (allow process-info* (target self))\n",
     );
-    profile.push_str("(deny process-info*)\n(allow process-info* (target self))\n");
     profile
 }
 
-fn linux_args(c: &Confinement, required: bool, program: &Path, args: &[String]) -> Vec<OsString> {
+fn exec_args(c: &Confinement, required: bool, program: &Path, args: &[String]) -> Vec<OsString> {
     let mut out: Vec<OsString> = vec!["sandbox".into(), "exec".into()];
     for p in &c.read {
         out.push("--read".into());
@@ -173,12 +213,12 @@ pub fn launch(
             }
         }
         Platform::MacOs => unavailable(format!("{MACOS_LAUNCHER} is missing")),
-        Platform::Linux => match maat_exe {
+        Platform::Linux | Platform::Windows => match maat_exe {
             Some(exe) => Launch::Wrapped {
                 program: exe.to_path_buf(),
-                args: linux_args(c, required, program, args),
+                args: exec_args(c, required, program, args),
             },
-            None => unavailable("the maat executable that applies Landlock is unknown".into()),
+            None => unavailable("the maat executable that applies the sandbox is unknown".into()),
         },
         Platform::Other => unavailable("this platform has no supported sandbox".into()),
     }
@@ -207,6 +247,12 @@ mod tests {
             "(subpath \"/tmp/maat-plugin-1\")",
             "(deny file-read* (subpath \"/Users\") (subpath \"/Volumes\") (subpath \"/home/me\"))",
             "(allow file-read* (subpath \"/repo\") (subpath \"/bin/maat\") (subpath \"/tmp/maat-plugin-1\"))",
+            "(deny mach-lookup)",
+            "(allow mach-lookup (global-name \"com.apple.system.logger\")",
+            "(deny mach-register)",
+            "(deny ipc-sysv*)",
+            "(deny appleevent-send)",
+            "(deny signal (require-not (target same-sandbox)))",
             "(deny process-info*)",
             "(allow process-info* (target self))",
         ];
@@ -217,8 +263,11 @@ mod tests {
                 .unwrap_or_else(|| panic!("{part} missing or out of order in {profile}"));
             at += found + part.len();
         }
-        assert!(profile.contains("com.apple.SecurityServer"));
-        assert!(!macos_profile(&confined(true)).contains("(deny network*)"));
+        assert!(!profile.contains("com.apple.SecurityServer"));
+        assert!(!profile.contains("com.apple.trustd"));
+        let networked = macos_profile(&confined(true));
+        assert!(!networked.contains("(deny network*)"));
+        assert!(networked.contains("(global-name \"com.apple.trustd\")"));
     }
 
     #[test]
@@ -282,6 +331,16 @@ mod tests {
             ),
             Launch::Unavailable(_)
         ));
+        let windows = launch(
+            Platform::Windows,
+            Isolation::Sandbox,
+            &c,
+            program,
+            &plugin_args,
+            Some(exe),
+        );
+        assert!(matches!(&windows, Launch::Wrapped { program, .. } if program == exe));
+        assert_eq!(args(&windows), linux_args);
         assert!(matches!(
             launch(Platform::Other, Isolation::Sandbox, &c, program, &plugin_args, Some(exe)),
             Launch::Unavailable(m) if m.contains("isolation is required")

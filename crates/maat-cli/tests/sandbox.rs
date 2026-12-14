@@ -1,7 +1,7 @@
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use std::net::TcpListener;
+use std::net::{TcpListener, UdpSocket};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -14,7 +14,10 @@ w=no; (echo x > leaked.txt) 2> /dev/null && w=yes
 t=no; (echo x > "$TMPDIR/scratch.txt") 2> /dev/null && t=yes
 r=no; cat probe.sh > /dev/null 2>&1 && r=yes
 curl -s -m 3 "http://127.0.0.1:$MAAT_PROBE_PORT/" > /dev/null 2>&1
-printf '{"protocol":1,"version":"1","outcome":"passed","assurance":"static_analysis","scope":{"paths":[],"assumptions":["secret=%s","write=%s","tmp=%s","repo=%s"]}}' $s $w $t $r
+perl -MIO::Socket::INET -e 'IO::Socket::INET->new(PeerAddr => "127.0.0.1:$ENV{MAAT_PROBE_PORT}", Proto => "udp")->send("x")' 2> /dev/null
+c=no; pbpaste > /dev/null 2>&1 && c=yes
+k=no; kill -0 $PPID 2> /dev/null && k=yes
+printf '{"protocol":1,"version":"1","outcome":"passed","assurance":"static_analysis","scope":{"paths":[],"assumptions":["secret=%s","write=%s","tmp=%s","repo=%s","clipboard=%s","signal=%s"]}}' $s $w $t $r $c $k
 "#;
 
 fn git(root: &Path, args: &[&str]) {
@@ -34,18 +37,31 @@ fn git(root: &Path, args: &[&str]) {
     assert!(status.success());
 }
 
-fn probe(isolation: &str) -> (Vec<String>, bool) {
+struct Probe {
+    assumptions: Vec<String>,
+    tcp: bool,
+    udp: bool,
+}
+
+fn probe(isolation: &str) -> Probe {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     listener.set_nonblocking(true).unwrap();
     let connected = Arc::new(AtomicBool::new(false));
     let seen = connected.clone();
+    let datagram = Arc::new(AtomicBool::new(false));
+    let received = datagram.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let done = stop.clone();
+    let datagrams = UdpSocket::bind(("127.0.0.1", port)).unwrap();
+    datagrams.set_nonblocking(true).unwrap();
     let server = std::thread::spawn(move || {
         while !done.load(Ordering::Relaxed) {
             if listener.accept().is_ok() {
                 seen.store(true, Ordering::Relaxed);
+            }
+            if datagrams.recv(&mut [0; 8]).is_ok() {
+                received.store(true, Ordering::Relaxed);
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
@@ -88,27 +104,41 @@ fn probe(isolation: &str) -> (Vec<String>, bool) {
         .map(|a| a.as_str().unwrap().to_owned())
         .collect();
     assert!(!root.join("leaked.txt").exists() || isolation == "none");
-    (assumptions, connected.load(Ordering::Relaxed))
+    Probe {
+        assumptions,
+        tcp: connected.load(Ordering::Relaxed),
+        udp: datagram.load(Ordering::Relaxed),
+    }
 }
 
 #[test]
 fn a_sandboxed_plugin_cannot_read_home_write_the_repository_or_use_the_network() {
-    let (assumptions, connected) = probe("sandbox");
+    let probe = probe("sandbox");
     assert_eq!(
-        assumptions,
+        &probe.assumptions[..4],
         ["secret=no", "write=no", "tmp=yes", "repo=yes"],
         "inside the sandbox"
     );
-    assert!(!connected, "the sandboxed plugin reached the network");
+    assert!(!probe.tcp, "the sandboxed plugin connected over TCP");
+    assert!(!probe.udp, "the sandboxed plugin sent a UDP datagram");
+    if cfg!(target_os = "macos") {
+        assert_eq!(
+            &probe.assumptions[4..],
+            ["clipboard=no", "signal=no"],
+            "the sandboxed plugin reached other processes"
+        );
+    }
 }
 
 #[test]
 fn an_unisolated_plugin_can_and_the_evidence_says_so() {
-    let (assumptions, connected) = probe("none");
+    let probe = probe("none");
     assert_eq!(
-        &assumptions[..4],
+        &probe.assumptions[..4],
         ["secret=yes", "write=yes", "tmp=yes", "repo=yes"]
     );
-    assert!(assumptions[4].contains("without isolation"));
-    assert!(connected);
+    assert_eq!(probe.assumptions[5], "signal=yes");
+    assert!(probe.assumptions[6].contains("without isolation"));
+    assert!(probe.tcp);
+    assert!(probe.udp);
 }

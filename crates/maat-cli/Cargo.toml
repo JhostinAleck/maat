@@ -24,8 +24,12 @@ anyhow.workspace = true
 clap.workspace = true
 tiny_http = "0.12"
 
+[target.'cfg(windows)'.dependencies]
+maat-sandbox-windows.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock = "0.4"
+seccompiler = "0.5"
 
 [dev-dependencies]
 insta.workspace = true

@@ -193,7 +193,9 @@ enum KeyCommand {
 
 #[derive(Debug, Subcommand)]
 enum SandboxCommand {
-    #[command(about = "Confine this process with Landlock, then run a plugin command (Linux)")]
+    #[command(
+        about = "Run a plugin command confined: Landlock and seccomp on Linux, an AppContainer on Windows"
+    )]
     Exec {
         #[arg(long)]
         read: Vec<std::path::PathBuf>,

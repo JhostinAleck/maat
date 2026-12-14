@@ -131,8 +131,11 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "clap",
             "tiny_http",
             "landlock",
+            "seccompiler",
+            "maat-sandbox-windows",
         ],
     ),
+    ("maat-sandbox-windows", &["windows-sys"]),
     ("xtask", &["maat-cli", "serde_json", "anyhow", "sha2"]),
 ];
 
