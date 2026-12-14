@@ -103,10 +103,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - In `weakening` mode, changing the literal values an assertion compares, also on their own line inside a multi-line assertion or an inline snapshot, or changing a recorded snapshot file, requires `maat:verification-approved`; renaming, reformatting or moving assertions does not ([ADR-0026](adr/0026-expected-value-changes.md)).
 
+## 14. WebAssembly components (done)
+
+- Plugins can be WASI preview 2 components of the `maat:plugin/verifier` WIT world, built for `wasm32-wasip2`; they run in Wasmtime's Pulley interpreter with the same read-only repository, no network and the same limits as preview 1 modules, which stay in wasmi ([ADR-0027](adr/0027-webassembly-components.md)).
+
 ## 15. Native plugin isolation everywhere (done)
 
 - Windows plugins run in an AppContainer inside a job object; on Linux a seccomp filter leaves plugins without network access with only Unix sockets, closing UDP; on macOS the profile denies Mach services outside a short list, shared memory, System V IPC, Apple events and signals to other processes ([ADR-0028](adr/0028-native-isolation-on-every-platform.md)).
-
-## Later
-
-A WASI preview 2 component interface for plugins.

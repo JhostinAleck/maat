@@ -26,3 +26,5 @@ Los plugins nativos se confinan con sandboxes del sistema operativo, que difiere
 ## Revisar cuando
 
 Los componentes de WASI preview 2 estén ampliamente soportados por las herramientas de verificación, o la velocidad del intérprete se vuelva el cuello de botella.
+
+Revisado en [ADR-0027](0027-webassembly-components.md): los componentes corren en el intérprete Pulley de Wasmtime; los módulos se quedan en wasmi.

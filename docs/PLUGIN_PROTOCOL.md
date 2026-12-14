@@ -14,7 +14,7 @@ Alternatives considered:
 |---|---|---|
 | Subprocess + JSON (chosen) | Any language; reuses existing tools; simple | Startup cost per call; isolation relies on OS sandboxes |
 | Persistent JSON-RPC | No startup cost; streaming | More complex lifecycle and concurrency |
-| WASM (component model) | Real isolation and fine-grained permissions | Few verification tools compile to WASM; young ecosystem |
+| WASM (component model) | Real isolation and fine-grained permissions | Few verification tools compile to WASM; supported as an option, see below |
 | Dynamic libraries | Fast | No isolation; fragile ABI |
 
 ## Declaring a plugin
@@ -74,7 +74,7 @@ Limits: on Linux, signals and abstract Unix sockets are not restricted before La
 
 ## WebAssembly plugins
 
-A plugin whose `command` starts with a `.wasm` file inside the repository runs in MAAT's own WebAssembly interpreter (wasmi with WASI preview 1), on every platform:
+A plugin whose `command` starts with a `.wasm` file inside the repository runs inside MAAT, interpreted, on every platform. The file may be a WASI preview 1 module or a WASI preview 2 component; MAAT tells them apart by the binary header:
 
 ```toml
 [plugins.markdown]
@@ -82,7 +82,24 @@ command = ["plugins/markdown.wasm"]
 timeout_ms = 30000
 ```
 
-The module reads the `VerifyRequest` on stdin and writes the `VerifyResponse` on stdout, as any plugin. It sees the repository read-only at `/repo` (the request's `root`), and nothing else: no other files, no network, no environment variables, no write, delete or rename. Execution is bounded by fuel derived from `timeout_ms` and by 512 MiB of memory; running out of fuel is an `error`. The evidence records the assumption that the plugin ran as WebAssembly. `crates/maat-wasm-example` is a plugin written in Rust and built with `cargo build --target wasm32-wasip1`; MAAT's tests build it and prove it cannot escape ([ADR-0024](adr/0024-webassembly-plugins.md)).
+| Kind | Built for | Runtime | Protocol |
+|---|---|---|---|
+| Module | `wasm32-wasip1` | wasmi | `VerifyRequest` on stdin, `VerifyResponse` on stdout, as any plugin |
+| Component | `wasm32-wasip2` | Wasmtime's Pulley interpreter | `verify` export of the world below |
+
+A component implements the world `maat:plugin/verifier` in [`crates/maat-wasm/wit/verifier.wit`](../crates/maat-wasm/wit/verifier.wit):
+
+```wit
+package maat:plugin@1.0.0;
+
+world verifier {
+  export verify: func(request: string) -> result<string, string>;
+}
+```
+
+`request` and the `ok` string are the `VerifyRequest` and `VerifyResponse` as JSON, the same documents as on stdin and stdout; an `err` is the reason the plugin could not verify and becomes an `error` outcome. The package version follows the protocol version.
+
+Both kinds get the same capabilities. A plugin sees the repository read-only at `/repo` (the request's `root`), and nothing else: no other files, no network, no environment variables, no write, delete or rename. Execution is bounded by fuel derived from `timeout_ms` and by 512 MiB of memory; running out of fuel is an `error`. A component may import any WASI preview 2 interface, but sockets and name lookup fail and its standard output is discarded; its standard error appears in the message when it fails. The evidence records the assumption that the plugin ran as WebAssembly. `crates/maat-wasm-example` is a plugin written in Rust and built with `cargo build --target wasm32-wasip1`; `crates/maat-wasm-component-example` builds the same plugin as a component with `wit-bindgen` and `cargo build --target wasm32-wasip2`. MAAT's tests build both and prove they cannot write, leave the repository, read the environment or reach the network ([ADR-0024](adr/0024-webassembly-plugins.md), [ADR-0027](adr/0027-webassembly-components.md)).
 
 ## Versioning
 

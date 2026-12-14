@@ -24,3 +24,5 @@ Native plugins are confined by operating-system sandboxes, which differ by platf
 ## Revisit when
 
 WASI preview 2 components are widely supported by verification tools, or interpreter speed becomes the bottleneck.
+
+Revisited in [ADR-0027](0027-webassembly-components.md): components run in Wasmtime's Pulley interpreter; modules stay in wasmi.

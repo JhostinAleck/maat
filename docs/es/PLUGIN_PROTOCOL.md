@@ -14,7 +14,7 @@ Alternativas consideradas:
 |---|---|---|
 | Subproceso + JSON (elegido) | Cualquier lenguaje; reutiliza herramientas existentes; simple | Costo de arranque por llamada; el aislamiento depende de los sandboxes del SO |
 | JSON-RPC persistente | Sin costo de arranque; streaming | Ciclo de vida y concurrencia más complejos |
-| WASM (component model) | Aislamiento real y permisos de grano fino | Pocas herramientas de verificación compilan a WASM; ecosistema joven |
+| WASM (component model) | Aislamiento real y permisos de grano fino | Pocas herramientas de verificación compilan a WASM; soportado como opción, ver abajo |
 | Bibliotecas dinámicas | Rápidas | Sin aislamiento; ABI frágil |
 
 ## Declarar un plugin
@@ -74,7 +74,7 @@ Límites: en Linux, las señales y los sockets Unix abstractos no se restringen 
 
 ## Plugins WebAssembly
 
-Un plugin cuyo `command` empieza con un archivo `.wasm` dentro del repositorio corre en el intérprete WebAssembly propio de MAAT (wasmi con WASI preview 1), en todas las plataformas:
+Un plugin cuyo `command` empieza con un archivo `.wasm` dentro del repositorio corre dentro de MAAT, interpretado, en todas las plataformas. El archivo puede ser un módulo WASI preview 1 o un componente WASI preview 2; MAAT los distingue por la cabecera binaria:
 
 ```toml
 [plugins.markdown]
@@ -82,7 +82,24 @@ command = ["plugins/markdown.wasm"]
 timeout_ms = 30000
 ```
 
-El módulo lee el `VerifyRequest` por stdin y escribe el `VerifyResponse` por stdout, como cualquier plugin. Ve el repositorio en solo lectura en `/repo` (el `root` de la petición), y nada más: ni otros archivos, ni red, ni variables de entorno, ni escritura, borrado o renombrado. La ejecución está acotada por un combustible derivado de `timeout_ms` y por 512 MiB de memoria; quedarse sin combustible es un `error`. La evidencia registra la suposición de que el plugin corrió como WebAssembly. `crates/maat-wasm-example` es un plugin escrito en Rust y compilado con `cargo build --target wasm32-wasip1`; las pruebas de MAAT lo compilan y demuestran que no puede escapar ([ADR-0024](adr/0024-webassembly-plugins.md)).
+| Tipo | Compilado para | Runtime | Protocolo |
+|---|---|---|---|
+| Módulo | `wasm32-wasip1` | wasmi | `VerifyRequest` por stdin, `VerifyResponse` por stdout, como cualquier plugin |
+| Componente | `wasm32-wasip2` | El intérprete Pulley de Wasmtime | La exportación `verify` del mundo de abajo |
+
+Un componente implementa el mundo `maat:plugin/verifier` de [`crates/maat-wasm/wit/verifier.wit`](../../crates/maat-wasm/wit/verifier.wit):
+
+```wit
+package maat:plugin@1.0.0;
+
+world verifier {
+  export verify: func(request: string) -> result<string, string>;
+}
+```
+
+`request` y la cadena `ok` son el `VerifyRequest` y el `VerifyResponse` en JSON, los mismos documentos que por stdin y stdout; un `err` es el motivo por el que el plugin no pudo verificar y se vuelve un resultado `error`. La versión del paquete sigue la versión del protocolo.
+
+Ambos tipos reciben las mismas capacidades. Un plugin ve el repositorio en solo lectura en `/repo` (el `root` de la petición), y nada más: ni otros archivos, ni red, ni variables de entorno, ni escritura, borrado o renombrado. La ejecución está acotada por un combustible derivado de `timeout_ms` y por 512 MiB de memoria; quedarse sin combustible es un `error`. Un componente puede importar cualquier interfaz de WASI preview 2, pero los sockets y la resolución de nombres fallan y su salida estándar se descarta; su salida de error aparece en el mensaje cuando falla. La evidencia registra la suposición de que el plugin corrió como WebAssembly. `crates/maat-wasm-example` es un plugin escrito en Rust y compilado con `cargo build --target wasm32-wasip1`; `crates/maat-wasm-component-example` compila el mismo plugin como componente con `wit-bindgen` y `cargo build --target wasm32-wasip2`. Las pruebas de MAAT compilan ambos y demuestran que no pueden escribir, salir del repositorio, leer el entorno ni alcanzar la red ([ADR-0024](adr/0024-webassembly-plugins.md), [ADR-0027](adr/0027-webassembly-components.md)).
 
 ## Versionado
 
