@@ -23,7 +23,7 @@
 - A Windows plugin that needs files outside the repository must declare them, as on the other platforms; a plugin started through a `.cmd` or `.bat` shim must name its interpreter.
 - Windows Server denies AppContainers the `NUL` device, so a confined plugin that redirects to `nul` gets "Access is denied" there; it should discard output into its temporary directory.
 - A Linux plugin without network access cannot use netlink, so tools that list network interfaces see none.
-- Still open: on Linux, signals and abstract Unix sockets, which Landlock scopes only from ABI v6, and on macOS POSIX semaphores, which tools such as Python's `multiprocessing` use.
+- Still open: on Linux, signals and abstract Unix sockets, which Landlock scopes only from ABI v6, and on macOS POSIX semaphores, which tools such as Python's `multiprocessing` use; on Windows, UDP datagrams to loopback, which Windows delivers from an AppContainer without capabilities although it blocks loopback TCP and every connection to other hosts (observed on Windows Server 2025). The Windows test checks that DNS over UDP to another host fails instead.
 
 ## Revisit when
 

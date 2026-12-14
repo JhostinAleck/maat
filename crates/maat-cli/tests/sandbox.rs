@@ -56,12 +56,18 @@ fn probe(isolation: &str) -> Probe {
     let datagrams = UdpSocket::bind(("127.0.0.1", port)).unwrap();
     datagrams.set_nonblocking(true).unwrap();
     let server = std::thread::spawn(move || {
-        while !done.load(Ordering::Relaxed) {
+        // Checks once more after `stop`, so a datagram sent just before the
+        // plugin exited is still seen.
+        loop {
+            let stopping = done.load(Ordering::Relaxed);
             if listener.accept().is_ok() {
                 seen.store(true, Ordering::Relaxed);
             }
             if datagrams.recv(&mut [0; 8]).is_ok() {
                 received.store(true, Ordering::Relaxed);
+            }
+            if stopping {
+                break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }

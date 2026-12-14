@@ -21,7 +21,10 @@ set r=no
 type probe.cmd > "%TEMP%\probe.txt" 2>&1 && set r=yes
 curl.exe -s -m 3 -o "%TEMP%\tcp.txt" http://127.0.0.1:%MAAT_PROBE_PORT%/ 2> "%TEMP%\tcp.err"
 curl.exe -s -m 3 -o "%TEMP%\udp.txt" tftp://127.0.0.1:%MAAT_PROBE_PORT%/probe 2> "%TEMP%\udp.err"
-echo {"protocol":1,"version":"1","outcome":"passed","assurance":"static_analysis","scope":{"paths":[],"assumptions":["secret=%s%","write=%w%","tmp=%t%","repo=%r%"]}}
+set d=no
+nslookup example.com 1.1.1.1 > "%TEMP%\dns.txt" 2>&1
+findstr /c:"Addresses" "%TEMP%\dns.txt" > "%TEMP%\dns.out" 2>&1 && set d=yes
+echo {"protocol":1,"version":"1","outcome":"passed","assurance":"static_analysis","scope":{"paths":[],"assumptions":["secret=%s%","write=%w%","tmp=%t%","repo=%r%","dns=%d%"]}}
 "#;
 
 fn git(root: &Path, args: &[&str]) {
@@ -62,12 +65,18 @@ fn probe(isolation: &str) -> Probe {
     let stop = Arc::new(AtomicBool::new(false));
     let done = stop.clone();
     let server = std::thread::spawn(move || {
-        while !done.load(Ordering::Relaxed) {
+        // Checks once more after `stop`, so a datagram sent just before the
+        // plugin exited is still seen.
+        loop {
+            let stopping = done.load(Ordering::Relaxed);
             if listener.accept().is_ok() {
                 seen.store(true, Ordering::Relaxed);
             }
             if datagrams.recv(&mut [0; 64]).is_ok() {
                 received.store(true, Ordering::Relaxed);
+            }
+            if stopping {
+                break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
@@ -122,11 +131,13 @@ fn an_appcontainer_plugin_cannot_read_home_write_the_repository_or_use_the_netwo
     let probe = probe("sandbox");
     assert_eq!(
         probe.assumptions,
-        ["secret=no", "write=no", "tmp=yes", "repo=yes"],
+        ["secret=no", "write=no", "tmp=yes", "repo=yes", "dns=no"],
         "inside the AppContainer"
     );
     assert!(!probe.tcp, "the confined plugin connected over TCP");
-    assert!(!probe.udp, "the confined plugin sent a UDP datagram");
+    // Windows lets an AppContainer send UDP datagrams to loopback, so
+    // `probe.udp` is not asserted here (ADR-0028); `dns=no` checks that UDP
+    // to another host is blocked.
 }
 
 #[test]
@@ -136,7 +147,9 @@ fn an_unisolated_plugin_can_and_the_evidence_says_so() {
         &probe.assumptions[..4],
         ["secret=yes", "write=yes", "tmp=yes", "repo=yes"]
     );
-    assert!(probe.assumptions[4].contains("without isolation"));
+    // `dns` depends on the machine having internet access, so it is not
+    // asserted here.
+    assert!(probe.assumptions[5].contains("without isolation"));
     assert!(probe.tcp);
     assert!(
         probe.udp,

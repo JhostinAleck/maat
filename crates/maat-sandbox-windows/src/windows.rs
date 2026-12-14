@@ -5,7 +5,7 @@ use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, HANDLE_FLAG_INHERIT,
-    INVALID_HANDLE_VALUE, LocalFree, SetHandleInformation, WAIT_OBJECT_0,
+    INVALID_HANDLE_VALUE, LocalFree, SetHandleInformation, WAIT_ABANDONED, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSidToSidW, EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW,
@@ -33,11 +33,11 @@ use windows_sys::Win32::System::JobObjects::{
 };
 use windows_sys::Win32::System::SystemServices::{JOB_OBJECT_UILIMIT_ALL, SE_GROUP_ENABLED};
 use windows_sys::Win32::System::Threading::{
-    CREATE_SUSPENDED, CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
-    GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
+    CREATE_SUSPENDED, CreateMutexW, CreateProcessW, DeleteProcThreadAttributeList,
+    EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
     PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,
-    PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess,
-    UpdateProcThreadAttribute, WaitForSingleObject,
+    PROCESS_INFORMATION, ReleaseMutex, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+    TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
 };
 
 use crate::{Confinement, Error, MAX_PROCESSES, PROFILE, append_arg, is_executable};
@@ -88,7 +88,39 @@ impl Drop for Local {
     }
 }
 
+/// Holds a session-wide mutex while the profile is created, so a process that
+/// finds the profile already existing does not start a plugin in it before the
+/// process creating it has finished.
+struct ProfileLock(OwnedHandle);
+
+impl ProfileLock {
+    fn acquire() -> Result<Self, Error> {
+        let name = wide(OsStr::new("Local\\maat.plugin.profile"));
+        // SAFETY: `name` is NUL-terminated; no security attributes; not owned initially.
+        let handle = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
+        if handle.is_null() {
+            return Err(unavailable("CreateMutexW"));
+        }
+        let handle = OwnedHandle(handle);
+        // SAFETY: the handle is a valid mutex.
+        let waited = unsafe { WaitForSingleObject(handle.0, INFINITE) };
+        // An abandoned mutex (`WAIT_ABANDONED`) is still owned by this thread.
+        if waited != WAIT_OBJECT_0 && waited != WAIT_ABANDONED {
+            return Err(unavailable("waiting for the AppContainer profile"));
+        }
+        Ok(Self(handle))
+    }
+}
+
+impl Drop for ProfileLock {
+    fn drop(&mut self) {
+        // SAFETY: this thread owns the mutex, acquired in `acquire`.
+        unsafe { ReleaseMutex(self.0.0) };
+    }
+}
+
 fn container_sid() -> Result<ContainerSid, Error> {
+    let _lock = ProfileLock::acquire()?;
     let name = wide(OsStr::new(PROFILE));
     let display = wide(OsStr::new("MAAT plugin"));
     let mut sid: PSID = null_mut();
