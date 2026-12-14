@@ -15,9 +15,15 @@ fn root() -> PathBuf {
 }
 
 fn cargo(args: &[&str]) -> Result<()> {
-    println!("$ cargo {}", args.join(" "));
+    cargo_with(args, &[])
+}
+
+fn cargo_with(args: &[&str], env: &[(&str, &str)]) -> Result<()> {
+    let shown: Vec<String> = env.iter().map(|(k, v)| format!("{k}='{v}' ")).collect();
+    println!("$ {}cargo {}", shown.concat(), args.join(" "));
     let status = Command::new(env!("CARGO"))
         .args(args)
+        .envs(env.iter().copied())
         .current_dir(root())
         .status()?;
     if !status.success() {
@@ -116,17 +122,20 @@ fn ci() -> Result<()> {
         others.push("x86_64-unknown-linux-gnu");
     }
     for target in others {
-        cargo(&[
-            "clippy",
-            "--workspace",
-            "--all-targets",
-            "--locked",
-            "--target",
-            target,
-            "--",
-            "-D",
-            "warnings",
-        ])?;
+        cargo_with(
+            &[
+                "clippy",
+                "--workspace",
+                "--all-targets",
+                "--locked",
+                "--target",
+                target,
+                "--",
+                "-D",
+                "warnings",
+            ],
+            &[("RUSTFLAGS", "--cfg maat_cross_check")],
+        )?;
     }
     cargo(&["test", "--workspace", "--locked"])?;
     schemas::run(true)?;

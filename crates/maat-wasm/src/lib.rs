@@ -8,10 +8,25 @@ use wasmi_wasi::wasi_common::pipe::{ReadPipe, WritePipe};
 use wasmi_wasi::wasi_common::{Error as WasiError, ErrorExt as _, SystemTimeSpec, WasiCtx};
 use wasmi_wasi::{Dir, WasiCtxBuilder, ambient_authority};
 
+#[cfg(not(maat_cross_check))]
+mod component;
+
+#[cfg(maat_cross_check)]
+mod component {
+    pub(crate) fn is_component(_: &[u8]) -> bool {
+        false
+    }
+
+    pub(crate) fn run(_: &[u8], _: &std::path::Path, _: &[u8], _: u64) -> Result<Vec<u8>, String> {
+        Err("built for a cross-target lint without component support".to_owned())
+    }
+}
+
 pub const GUEST_ROOT: &str = "/repo";
 pub const DEFAULT_FUEL: u64 = 20_000_000_000;
 const MAX_MEMORY: usize = 512 * 1024 * 1024;
 const MAX_OUTPUT: usize = 16 * 1024 * 1024;
+const NAME: &str = "plugin.wasm";
 
 struct ReadOnly(Box<dyn WasiDir>);
 
@@ -143,16 +158,25 @@ fn drain(pipe: Pipe) -> Vec<u8> {
     bytes
 }
 
+/// Runs a WASI preview 1 module (JSON over stdin and stdout) or a WASI
+/// preview 2 component of the `maat:plugin/verifier` world (JSON through
+/// `verify`), told apart by the binary header.
 pub fn run(module: &Path, root: &Path, input: &[u8], fuel: u64) -> Result<Finished, String> {
     let bytes =
         std::fs::read(module).map_err(|e| format!("cannot read {}: {e}", module.display()))?;
+    if component::is_component(&bytes) {
+        return Ok(Finished {
+            exit_code: 0,
+            stdout: component::run(&bytes, root, input, fuel)?,
+            stderr: Vec::new(),
+        });
+    }
     let mut config = Config::default();
     config.consume_fuel(true);
     let engine = Engine::new(&config);
     let module =
         Module::new(&engine, &bytes).map_err(|e| format!("invalid WebAssembly module: {e}"))?;
-    let name = "plugin.wasm";
-    let (wasi, stdout, stderr) = context(root, input, name)?;
+    let (wasi, stdout, stderr) = context(root, input, NAME)?;
     let limits = StoreLimitsBuilder::new().memory_size(MAX_MEMORY).build();
     let mut store = Store::new(&engine, Host { wasi, limits });
     store.limiter(|host| &mut host.limits);

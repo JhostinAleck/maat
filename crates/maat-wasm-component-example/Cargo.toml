@@ -1,0 +1,30 @@
+[package]
+name = "maat-wasm-component-example"
+description = "Example MAAT plugin compiled to a WebAssembly component (wasm32-wasip2) of the maat:plugin/verifier world."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+maat-wasm-example = { path = "../maat-wasm-example" }
+wit-bindgen = { version = "0.57.1", default-features = false, features = ["macros", "realloc"] }
+
+# The workspace forbids unsafe code; the bindings wit-bindgen generates need
+# it, so this crate denies it and allows it only in the generated module.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

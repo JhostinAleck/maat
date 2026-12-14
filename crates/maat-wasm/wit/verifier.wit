@@ -1,0 +1,15 @@
+package maat:plugin@1.0.0;
+
+/// A MAAT verifier compiled to a WebAssembly component (WASI preview 2).
+///
+/// The host links WASI preview 2 with the repository preopened read-only at
+/// `/repo` and nothing else: no environment, no network, no other files.
+/// The package version follows the plugin protocol version.
+world verifier {
+  /// Verifies a repository.
+  ///
+  /// `request` is a protocol `VerifyRequest` as JSON, whose `root` is `/repo`.
+  /// On success the result is a `VerifyResponse` as JSON; an error is the
+  /// reason the plugin could not verify, recorded as an `error` outcome.
+  export verify: func(request: string) -> result<string, string>;
+}
