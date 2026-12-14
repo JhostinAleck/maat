@@ -103,6 +103,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - En el modo `weakening`, cambiar los valores literales que compara una aserción, también en su propia línea dentro de una aserción de varias líneas o de un snapshot en línea, o cambiar un archivo de snapshot grabado, requiere `maat:verification-approved`; renombrar, reformatear o mover aserciones no ([ADR-0026](adr/0026-expected-value-changes.md)).
 
+## 15. Aislamiento de plugins nativos en todas las plataformas (hecho)
+
+- Los plugins en Windows corren en un AppContainer dentro de un job object; en Linux un filtro seccomp deja a los plugins sin acceso a la red solo con sockets Unix, lo que cierra UDP; en macOS el perfil deniega los servicios Mach fuera de una lista corta, la memoria compartida, el IPC de System V, los Apple events y las señales a otros procesos ([ADR-0028](adr/0028-native-isolation-on-every-platform.md)).
+
 ## Más adelante
 
 Una interfaz de componentes WASI preview 2 para los plugins.

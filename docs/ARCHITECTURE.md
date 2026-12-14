@@ -30,6 +30,7 @@ maat-routines             outer loop: findings ledger, fingerprints, remediation
 maat-features             feature map: documents, verifiable anchors, status, and the features plugin
 maat-mcp                  Model Context Protocol server over stdio for agents
 maat-engine               workspace loading, git subject, plugin host, evidence store, check and gate
+maat-sandbox-windows      runs a plugin in an AppContainer and a job object on Windows; the only crate allowed `unsafe`
 maat-cli                  the `maat` binary, including the `maat ui` server with the UI embedded at build time
 xtask                     automation for this repository
 packages/maat-playwright  TypeScript: XState inspector, Playwright trace fixture and replayPaths

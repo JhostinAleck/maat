@@ -1,6 +1,6 @@
 # ADR-0021: Plugins run confined unless policy says otherwise
 
-- Status: accepted
+- Status: accepted; amended by [ADR-0028](0028-native-isolation-on-every-platform.md)
 - Date: 2026-12-10
 
 ## Context

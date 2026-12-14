@@ -66,11 +66,11 @@ Dentro del sandbox, un plugin puede leer el repositorio, el binario `maat`, los 
 
 | Plataforma | Mecanismo |
 |---|---|
-| macOS | `sandbox-exec` con un perfil generado; además oculta los demás procesos y niega los servicios del llavero. |
-| Linux | Landlock (ABI v4, kernel 6.7 o posterior) aplicado por `maat sandbox exec` antes de ejecutar el plugin; de `/proc` solo es visible el propio proceso del plugin. Un kernel que no puede aplicarlo por completo cuenta como no disponible. |
-| Windows | No disponible para plugins nativos; usa un plugin WebAssembly. |
+| macOS | `sandbox-exec` con un perfil generado; además oculta los demás procesos y niega los servicios Mach fuera del registro de logs, las notificaciones y las consultas de usuarios (incluidos el llavero y el portapapeles), la memoria compartida, el IPC de System V, los Apple events y las señales a otros procesos. |
+| Linux | Landlock (ABI v4, kernel 6.7 o posterior) aplicado por `maat sandbox exec` antes de ejecutar el plugin; de `/proc` solo es visible el propio proceso del plugin. Sin `network`, un filtro seccomp permite después solo sockets Unix, así que UDP y los sockets raw también quedan cerrados. Un kernel que no puede aplicar alguno de los dos por completo cuenta como no disponible. |
+| Windows | Un AppContainer iniciado por `maat sandbox exec` dentro de un job object: MAAT concede al contenedor lectura sobre el repositorio y las rutas `read` y escritura sobre el directorio temporal y las rutas `write`; el job mata el árbol de procesos cuando el plugin termina, lo limita a 128 procesos y deniega el portapapeles. El programa debe ser un `.exe`; los scripts se ejecutan a través de su intérprete, por ejemplo `cmd.exe /d /c script.cmd`. |
 
-Límites: en macOS el perfil permite todo lo que no está listado (incluida la comunicación entre procesos); en Linux, Landlock restringe TCP pero no UDP. ([ADR-0021](adr/0021-plugin-isolation.md))
+Límites: en Linux, las señales y los sockets Unix abstractos no se restringen antes de Landlock ABI v6; en macOS se permiten los semáforos POSIX. ([ADR-0021](adr/0021-plugin-isolation.md), [ADR-0028](adr/0028-native-isolation-on-every-platform.md))
 
 ## Plugins WebAssembly
 

@@ -30,6 +30,7 @@ maat-features             mapa de features: documentos, anclas verificables, est
 maat-plugin-architecture  límites de importación entre capas para JS/TS, usando oxc
 maat-mcp                  servidor Model Context Protocol por stdio para agentes
 maat-engine               carga del workspace, sujeto git, host de plugins, almacén de evidencia, check y gate
+maat-sandbox-windows      ejecuta un plugin en un AppContainer y un job object en Windows; el único crate al que se le permite `unsafe`
 maat-cli                  el binario `maat`, incluido el servidor `maat ui` con la UI embebida al compilar
 packages/maat-playwright  TypeScript: inspector de XState, fixture de trazas de Playwright y replayPaths
 xtask                     automatización de este repositorio

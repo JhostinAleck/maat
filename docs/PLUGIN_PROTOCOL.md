@@ -66,11 +66,11 @@ Inside the sandbox a plugin can read the repository, the `maat` binary, system d
 
 | Platform | Mechanism |
 |---|---|
-| macOS | `sandbox-exec` with a generated profile; it also hides other processes and denies the keychain services. |
-| Linux | Landlock (ABI v4, kernel 6.7 or later) applied by `maat sandbox exec` before it runs the plugin; of `/proc`, only the plugin's own process is visible. A kernel that cannot enforce it fully counts as unavailable. |
-| Windows | Not available for native plugins; use a WebAssembly plugin. |
+| macOS | `sandbox-exec` with a generated profile; it also hides other processes, denies Mach services outside logging, notifications and user lookups (the keychain and pasteboard included), shared memory, System V IPC, Apple events and signals to other processes. |
+| Linux | Landlock (ABI v4, kernel 6.7 or later) applied by `maat sandbox exec` before it runs the plugin; of `/proc`, only the plugin's own process is visible. Without `network`, a seccomp filter then allows only Unix sockets, so UDP and raw sockets are closed too. A kernel that cannot enforce either fully counts as unavailable. |
+| Windows | An AppContainer started by `maat sandbox exec` inside a job object: MAAT grants the container read access to the repository and `read` paths and write access to the temporary directory and `write` paths; the job kills the process tree when the plugin ends, caps it at 128 processes and denies the clipboard. The program must be an `.exe`; run scripts through their interpreter, e.g. `cmd.exe /d /c script.cmd`. |
 
-Limits: on macOS the profile allows everything not listed (inter-process communication included); on Linux, Landlock restricts TCP but not UDP. ([ADR-0021](adr/0021-plugin-isolation.md))
+Limits: on Linux, signals and abstract Unix sockets are not restricted before Landlock ABI v6; on macOS, POSIX semaphores are allowed. ([ADR-0021](adr/0021-plugin-isolation.md), [ADR-0028](adr/0028-native-isolation-on-every-platform.md))
 
 ## WebAssembly plugins
 

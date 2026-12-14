@@ -2,7 +2,7 @@
 
 > Versión en inglés (principal): [../../adr/0021-plugin-isolation.md](../../adr/0021-plugin-isolation.md)
 
-- Estado: aceptado
+- Estado: aceptado; enmendado por [ADR-0028](0028-native-isolation-on-every-platform.md)
 - Fecha: 2026-12-10
 
 ## Contexto
