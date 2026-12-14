@@ -7,18 +7,20 @@ use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+// Windows Server denies AppContainers the NUL device, so the probe sends what
+// it discards to its private temporary directory instead of `nul`.
 const PROBE: &str = r#"@echo off
-findstr "^" > nul
+findstr "^" > "%TEMP%\stdin.txt" 2>&1
 set s=no
-type "%USERPROFILE%\secret.txt" > nul 2>&1 && set s=yes
+type "%USERPROFILE%\secret.txt" > "%TEMP%\secret.txt" 2>&1 && set s=yes
 set w=no
-(echo x> leaked.txt) 2> nul && set w=yes
+(echo x> leaked.txt) 2> "%TEMP%\leak.txt" && set w=yes
 set t=no
-(echo x> "%TEMP%\scratch.txt") 2> nul && set t=yes
+(echo x> "%TEMP%\scratch.txt") 2> "%TEMP%\scratch.err" && set t=yes
 set r=no
-type probe.cmd > nul 2>&1 && set r=yes
-curl.exe -s -m 3 http://127.0.0.1:%MAAT_PROBE_PORT%/ > nul 2>&1
-curl.exe -s -m 3 tftp://127.0.0.1:%MAAT_PROBE_PORT%/probe > nul 2>&1
+type probe.cmd > "%TEMP%\probe.txt" 2>&1 && set r=yes
+curl.exe -s -m 3 -o "%TEMP%\tcp.txt" http://127.0.0.1:%MAAT_PROBE_PORT%/ 2> "%TEMP%\tcp.err"
+curl.exe -s -m 3 -o "%TEMP%\udp.txt" tftp://127.0.0.1:%MAAT_PROBE_PORT%/probe 2> "%TEMP%\udp.err"
 echo {"protocol":1,"version":"1","outcome":"passed","assurance":"static_analysis","scope":{"paths":[],"assumptions":["secret=%s%","write=%w%","tmp=%t%","repo=%r%"]}}
 "#;
 

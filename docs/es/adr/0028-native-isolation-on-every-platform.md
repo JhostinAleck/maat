@@ -23,6 +23,7 @@
 - Los analizadores de MAAT (`sandbox_if_available`) ahora también corren confinados en Windows.
 - La primera ejecución confinada sobre un repositorio grande en Windows es más lenta mientras se propaga la concesión.
 - Un plugin en Windows que necesite archivos fuera del repositorio debe declararlos, como en las demás plataformas; un plugin iniciado mediante un shim `.cmd` o `.bat` debe nombrar su intérprete.
+- Windows Server le niega a los AppContainers el dispositivo `NUL`, así que allí un plugin confinado que redirige a `nul` recibe "Access is denied"; debe descartar la salida en su directorio temporal.
 - Un plugin en Linux sin acceso a la red no puede usar netlink, así que las herramientas que listan interfaces de red no ven ninguna.
 - Sigue abierto: en Linux, las señales y los sockets Unix abstractos, que Landlock acota solo desde la ABI v6, y en macOS los semáforos POSIX, que usan herramientas como `multiprocessing` de Python.
 
