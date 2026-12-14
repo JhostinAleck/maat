@@ -1,6 +1,7 @@
 pub mod date;
 pub mod document;
 pub mod edit;
+pub mod expected;
 pub mod protect;
 pub mod resolve;
 pub mod weakening;

@@ -101,7 +101,7 @@ changes = "any"
 reason = "la especificación, los datos de referencia y la configuración del ejecutor"
 ```
 
-Con `--base`, el gate reporta los cambios protegidos desde la base de merge: pruebas o aserciones quitadas, marcadores de omisión o de foco agregados (`weakening`), o cualquier modificación, borrado o movimiento (`any`). Cada uno requiere aprobación, que se registra con `--verification-changes-approved`. Agregar archivos nunca requiere aprobación. Se aplican tanto las protecciones de la base como las del head, y quitar o relajar una es un debilitamiento ([ADR-0020](adr/0020-protected-verification.md)).
+Con `--base`, el gate reporta los cambios protegidos desde la base de merge: pruebas o aserciones quitadas, marcadores de omisión o de foco agregados, valores esperados cambiados en aserciones o snapshots cambiados (`weakening`), o cualquier modificación, borrado o movimiento (`any`). Cada uno requiere aprobación, que se registra con `--verification-changes-approved`. Agregar archivos nunca requiere aprobación. Se aplican tanto las protecciones de la base como las del head, y quitar o relajar una es un debilitamiento ([ADR-0020](adr/0020-protected-verification.md), [ADR-0026](adr/0026-expected-value-changes.md)).
 
 ## Aún no implementado
 

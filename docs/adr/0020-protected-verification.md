@@ -17,7 +17,7 @@ Locked rules and weakening detection stop an agent from lowering the policy, but
 
 ## Consequences
 
-- Changing an expected value without removing the assertion is not detected in `weakening` mode. Files where any edit matters, such as fixtures, golden data and verifier configuration, use `changes = "any"`.
+- Changing an expected value without removing the assertion was not detected in `weakening` mode until [ADR-0026](0026-expected-value-changes.md). Files where any edit matters, such as fixtures, golden data and verifier configuration, use `changes = "any"`.
 - Legitimate refactors that delete tests need a reviewer, which is the intent.
 - Local hooks do not compare against a base; the protection applies where the gate counts, in CI.
 

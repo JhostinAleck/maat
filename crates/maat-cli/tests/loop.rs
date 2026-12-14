@@ -746,6 +746,39 @@ fn weakening_tests_or_the_specification_requires_approval() {
     let (_, gate) = verdict(&repo, &[]);
     assert_eq!(gate["protected_changes"][0]["kind"], "skip_added");
 
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace(".toBe(\"function\")", ".toBe(\"object\")"),
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(code, 12, "{gate:#}");
+    let change = &gate["protected_changes"][0];
+    assert_eq!(change["kind"], "expected_changed", "{gate:#}");
+    assert_eq!(change["before"], serde_json::json!(["\"function\""]));
+    assert_eq!(change["after"], serde_json::json!(["\"object\""]));
+    let (code, _) = verdict(&repo, &["--verification-changes-approved"]);
+    assert_eq!(code, 0);
+
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace(
+            "  expect(typeof placeOrder).toBe(\"function\");\n",
+            "  expect(\n    typeof placeOrder,\n  ).toBe(\"function\");\n",
+        ),
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(code, 0, "reformatting keeps the expected values: {gate:#}");
+    repo.write(
+        "tests/place-order.test.ts",
+        &ORDER_TEST.replace(
+            "  expect(typeof placeOrder).toBe(\"function\");\n",
+            "  expect(\n    typeof placeOrder,\n  ).toBe(\n    \"string\",\n  );\n",
+        ),
+    );
+    let (code, gate) = verdict(&repo, &[]);
+    assert_eq!(code, 12, "{gate:#}");
+    assert_eq!(gate["protected_changes"][0]["kind"], "expected_changed");
+
     repo.write("tests/place-order.test.ts", ORDER_TEST);
     let machine = std::fs::read_to_string(repo.root().join("machines/order.json")).unwrap();
     repo.write(

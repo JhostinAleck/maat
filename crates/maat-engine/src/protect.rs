@@ -43,23 +43,39 @@ fn statuses(raw: &[u8]) -> Vec<(String, FileStatus)> {
     out
 }
 
-fn lines(raw: &[u8]) -> (Vec<String>, Vec<String>) {
-    let (mut removed, mut added) = (Vec::new(), Vec::new());
+struct Lines {
+    removed: Vec<String>,
+    added: Vec<String>,
+    hunks: Vec<Vec<String>>,
+}
+
+fn lines(raw: &[u8]) -> Lines {
+    let mut out = Lines {
+        removed: Vec::new(),
+        added: Vec::new(),
+        hunks: Vec::new(),
+    };
     let mut in_hunk = false;
     for line in text(raw).lines() {
         if line.starts_with("diff --git ") {
             in_hunk = false;
         } else if line.starts_with("@@") {
             in_hunk = true;
+            out.hunks.push(Vec::new());
         } else if in_hunk {
             if let Some(rest) = line.strip_prefix('+') {
-                added.push(rest.to_owned());
+                out.added.push(rest.to_owned());
             } else if let Some(rest) = line.strip_prefix('-') {
-                removed.push(rest.to_owned());
+                out.removed.push(rest.to_owned());
+            } else if !line.starts_with(' ') {
+                continue;
+            }
+            if let Some(hunk) = out.hunks.last_mut() {
+                hunk.push(line.to_owned());
             }
         }
     }
-    (removed, added)
+    out
 }
 
 pub fn protected_diff(
@@ -100,7 +116,7 @@ pub fn protected_diff(
         }
         let mut args = vec![
             "diff",
-            "-U0",
+            "--function-context",
             "-M",
             "--no-color",
             "--no-ext-diff",
@@ -111,12 +127,17 @@ pub fn protected_diff(
             args.push(from);
         }
         args.push(&path);
-        let (removed, added) = lines(&git(&workspace.root, &args)?);
+        let Lines {
+            removed,
+            added,
+            hunks,
+        } = lines(&git(&workspace.root, &args)?);
         out.push(FileDiff {
             path,
             status,
             removed,
             added,
+            hunks,
         });
     }
     Ok(out)

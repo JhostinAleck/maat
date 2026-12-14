@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::document::ProtectedChanges;
+use crate::expected::{is_snapshot, value_changes};
 use crate::resolve::ResolvedProtection;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -26,6 +27,10 @@ pub struct FileDiff {
     pub removed: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub added: Vec<String>,
+    /// Unified diff hunks with context, each line prefixed by ` `, `-` or `+`.
+    /// Without them, `removed` and `added` are judged as a single hunk.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hunks: Vec<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
@@ -55,6 +60,16 @@ pub enum ProtectedChange {
         removed: usize,
         added: usize,
         paths: Vec<String>,
+        reason: String,
+    },
+    ExpectedChanged {
+        path: String,
+        before: Vec<String>,
+        after: Vec<String>,
+        reason: String,
+    },
+    SnapshotChanged {
+        path: String,
         reason: String,
     },
 }
@@ -97,6 +112,29 @@ impl fmt::Display for ProtectedChange {
                 "{removed} assertions removed and {added} added in {} ({reason})",
                 paths.join(", ")
             ),
+            Self::ExpectedChanged {
+                path,
+                before,
+                after,
+                reason,
+            } => {
+                let list = |values: &[String]| {
+                    if values.is_empty() {
+                        "nothing".to_owned()
+                    } else {
+                        values.join(", ")
+                    }
+                };
+                write!(
+                    f,
+                    "`{path}` changes the values its assertions expect: {} became {} ({reason})",
+                    list(before),
+                    list(after)
+                )
+            }
+            Self::SnapshotChanged { path, reason } => {
+                write!(f, "snapshot `{path}` changed ({reason})")
+            }
         }
     }
 }
@@ -141,12 +179,12 @@ const SKIP_MARKERS: &[&str] = &[
     "t.Skip(",
 ];
 
-fn is_test(line: &str) -> bool {
+pub(crate) fn is_test(line: &str) -> bool {
     let line = line.trim_start();
     TEST_DECLARATIONS.iter().any(|d| line.starts_with(d))
 }
 
-fn is_assertion(line: &str) -> bool {
+pub(crate) fn is_assertion(line: &str) -> bool {
     ASSERTIONS.iter().any(|a| line.contains(a))
 }
 
@@ -250,6 +288,25 @@ fn assess(
                     reason: reason.clone(),
                 });
             }
+            let (snapshots, code): (Vec<&FileDiff>, Vec<&FileDiff>) =
+                inside.iter().partition(|d| is_snapshot(&d.path));
+            out.extend(
+                snapshots
+                    .iter()
+                    .filter(|d| d.status == FileStatus::Deleted || !d.removed.is_empty())
+                    .map(|d| ProtectedChange::SnapshotChanged {
+                        path: d.path.clone(),
+                        reason: reason.clone(),
+                    }),
+            );
+            out.extend(value_changes(&code).into_iter().map(|c| {
+                ProtectedChange::ExpectedChanged {
+                    path: c.path,
+                    before: c.before,
+                    after: c.after,
+                    reason: reason.clone(),
+                }
+            }));
             let mut existing: BTreeMap<&str, usize> = BTreeMap::new();
             for line in removed.iter().filter(|l| is_skip_marker(l)) {
                 *existing.entry(line.trim()).or_default() += 1;

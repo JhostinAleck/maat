@@ -99,6 +99,10 @@ Solo después de que las iteraciones 1–3 bloqueen de forma confiable los cambi
 
 - El plugin `lean` verifica demostraciones y rechaza `sorry` y los axiomas no intencionados; el plugin `alloy` verifica modelos dentro de su alcance y adjunta los contraejemplos. Ambos corren contra las herramientas reales en la CI.
 
+## 13. Valores esperados (hecho)
+
+- En el modo `weakening`, cambiar los valores literales que compara una aserción, también en su propia línea dentro de una aserción de varias líneas o de un snapshot en línea, o cambiar un archivo de snapshot grabado, requiere `maat:verification-approved`; renombrar, reformatear o mover aserciones no ([ADR-0026](adr/0026-expected-value-changes.md)).
+
 ## Más adelante
 
 Una interfaz de componentes WASI preview 2 para los plugins.

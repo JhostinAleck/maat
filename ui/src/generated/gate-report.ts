@@ -81,6 +81,18 @@ export type ProtectedChange =
       paths: string[];
       reason: string;
       removed: number;
+    }
+  | {
+      after: string[];
+      before: string[];
+      kind: "expected_changed";
+      path: string;
+      reason: string;
+    }
+  | {
+      kind: "snapshot_changed";
+      path: string;
+      reason: string;
     };
 export type Weakening =
   | {

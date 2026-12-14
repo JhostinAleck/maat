@@ -99,6 +99,10 @@ Only after iterations 1–3 reliably block bad changes: scheduled routines that 
 
 - The `lean` plugin checks proofs and rejects `sorry` and unintended axioms; the `alloy` plugin checks models within scope and attaches counterexamples. Both run against real tools in CI.
 
+## 13. Expected values (done)
+
+- In `weakening` mode, changing the literal values an assertion compares, also on their own line inside a multi-line assertion or an inline snapshot, or changing a recorded snapshot file, requires `maat:verification-approved`; renaming, reformatting or moving assertions does not ([ADR-0026](adr/0026-expected-value-changes.md)).
+
 ## Later
 
 A WASI preview 2 component interface for plugins.

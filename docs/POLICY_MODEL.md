@@ -101,7 +101,7 @@ changes = "any"
 reason = "the specification, ground truth and runner configuration"
 ```
 
-With `--base`, the gate reports protected changes since the merge base: removed tests or assertions, added skip or focus markers (`weakening`), or any modification, deletion or move (`any`). Each one requires approval, recorded with `--verification-changes-approved`. Adding files never needs approval. The protections at the base and at the head both apply, and removing or relaxing one is a weakening ([ADR-0020](adr/0020-protected-verification.md)).
+With `--base`, the gate reports protected changes since the merge base: removed tests or assertions, added skip or focus markers, changed expected values in assertions or changed snapshots (`weakening`), or any modification, deletion or move (`any`). Each one requires approval, recorded with `--verification-changes-approved`. Adding files never needs approval. The protections at the base and at the head both apply, and removing or relaxing one is a weakening ([ADR-0020](adr/0020-protected-verification.md), [ADR-0026](adr/0026-expected-value-changes.md)).
 
 ## Not implemented yet
 

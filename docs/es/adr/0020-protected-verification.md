@@ -19,7 +19,7 @@ Las reglas bloqueadas y la detección de debilitamiento impiden que un agente re
 
 ## Consecuencias
 
-- Cambiar un valor esperado sin quitar la aserción no se detecta en el modo `weakening`. Los archivos donde cualquier edición importa, como fixtures, datos dorados y configuración de verificadores, usan `changes = "any"`.
+- Cambiar un valor esperado sin quitar la aserción no se detectaba en el modo `weakening` hasta [ADR-0026](0026-expected-value-changes.md). Los archivos donde cualquier edición importa, como fixtures, datos dorados y configuración de verificadores, usan `changes = "any"`.
 - Las refactorizaciones legítimas que borran pruebas necesitan un revisor, que es justamente la intención.
 - Los hooks locales no comparan contra una base; la protección se aplica donde el gate cuenta, en la CI.
 
