@@ -31,101 +31,77 @@ pub struct Scan {
     pub depth: i64,
 }
 
-fn closing(chars: &[(usize, char)], from: usize, quote: char) -> Option<usize> {
-    let mut escaped = false;
-    for (k, &(_, c)) in chars.iter().enumerate().skip(from) {
-        if escaped {
-            escaped = false;
-        } else if c == '\\' {
-            escaped = true;
+fn consume_quoted(chars: &mut std::str::CharIndices<'_>, quote: char) -> bool {
+    while let Some((_, c)) = chars.next() {
+        if c == '\\' {
+            chars.next();
         } else if c == quote {
-            return Some(k);
+            return true;
         }
     }
-    None
+    false
 }
 
 fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+fn decimal_point(tail: &str) -> bool {
+    tail.strip_prefix('.')
+        .is_some_and(|digits| digits.starts_with(|c: char| c.is_ascii_digit()))
+}
+
 /// Extracts string, numeric and keyword literals outside line comments, and the
 /// bracket balance of the code around them. Line-based and language-agnostic.
 pub fn scan(line: &str) -> Scan {
-    let chars: Vec<(usize, char)> = line.char_indices().collect();
-    let slice = |a: usize, b: usize| {
-        let start = chars.get(a).map_or(line.len(), |(i, _)| *i);
-        let end = chars.get(b).map_or(line.len(), |(i, _)| *i);
-        line.get(start..end).unwrap_or_default().to_owned()
-    };
     let mut out = Scan::default();
-    let mut k = 0;
-    while let Some(&(_, c)) = chars.get(k) {
-        let prev = k.checked_sub(1).and_then(|p| chars.get(p)).map(|(_, c)| *c);
-        let lifetime = c == '\'' && {
-            let after = chars
-                .iter()
-                .skip(k + 1)
-                .map(|(_, c)| *c)
-                .find(|c| !word(*c));
-            prev.is_some_and(|p| p == '&' || p == '<') || after.is_some_and(|a| a == '>')
-        };
+    let mut chars = line.char_indices();
+    // Always consume a character before classifying it. Even a malformed token
+    // or an unmatched quote must leave the cursor past its starting position.
+    while let Some((mut start, c)) = chars.next() {
+        let prefix = &line[..start];
         match c {
-            '\'' if lifetime => {}
-            '"' | '`' | '\'' => match closing(&chars, k + 1, c) {
-                Some(end) => {
-                    out.literals.push(slice(k, end + 1));
-                    k = end + 1;
+            '\'' if prefix.ends_with(['&', '<'])
+                || chars.as_str().trim_start_matches(word).starts_with('>') => {}
+            '"' | '`' | '\'' => {
+                let after_quote = chars.clone();
+                if !consume_quoted(&mut chars, c) && c == '\'' {
+                    // A lone apostrophe may introduce a lifetime. Keep looking
+                    // for literals in the rest of the line.
+                    chars = after_quote;
                     continue;
                 }
-                None if c == '\'' => {}
-                None => {
-                    out.literals.push(slice(k, chars.len()));
-                    break;
-                }
-            },
-            '/' if chars.get(k + 1).is_some_and(|(_, n)| *n == '/') => break,
+                out.literals.push(line[start..chars.offset()].to_owned());
+            }
+            '/' if chars.as_str().starts_with('/') => break,
             '(' | '[' | '{' => out.depth += 1,
             ')' | ']' | '}' => out.depth -= 1,
-            c if c.is_ascii_digit() && !prev.is_some_and(|p| word(p) || p == '.') => {
-                let mut end = k;
-                while let Some(&(_, n)) = chars.get(end) {
-                    let decimal =
-                        n == '.' && chars.get(end + 1).is_some_and(|(_, d)| d.is_ascii_digit());
-                    if !(word(n) || decimal) {
+            c if word(c) => {
+                let number = c.is_ascii_digit() && !prefix.ends_with('.');
+                while let Some((_, next)) = chars.clone().next() {
+                    if word(next) || (number && decimal_point(chars.as_str())) {
+                        chars.next();
+                    } else {
                         break;
                     }
-                    end += 1;
                 }
-                let negative = prev == Some('-')
-                    && chars
-                        .get(..k.saturating_sub(1))
-                        .unwrap_or_default()
-                        .iter()
-                        .rev()
-                        .map(|(_, c)| *c)
-                        .find(|c| !c.is_whitespace())
-                        .is_none_or(|b| "([{,=:".contains(b));
-                out.literals
-                    .push(slice(if negative { k - 1 } else { k }, end));
-                k = end;
-                continue;
-            }
-            c if word(c) && !prev.is_some_and(word) => {
-                let mut end = k;
-                while chars.get(end).is_some_and(|(_, n)| word(*n)) {
-                    end += 1;
+                if number
+                    && let Some(before) = prefix.strip_suffix('-')
+                    && before
+                        .trim_end()
+                        .chars()
+                        .next_back()
+                        .is_none_or(|b| "([{,=:".contains(b))
+                {
+                    start -= 1;
                 }
-                let token = slice(k, end);
-                if KEYWORDS.contains(&token.as_str()) {
-                    out.literals.push(token);
+                let token = &line[start..chars.offset()];
+                if number || KEYWORDS.contains(&token) {
+                    out.literals.push(token.to_owned());
                 }
-                k = end;
-                continue;
             }
             _ => {}
         }
-        k += 1;
     }
     out
 }

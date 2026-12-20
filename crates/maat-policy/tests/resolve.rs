@@ -556,3 +556,44 @@ fn signing_requirements_only_tighten_across_layers_and_trusting_a_key_is_a_weake
         [PolicyError::InvalidSigningKey { .. }]
     ));
 }
+
+#[test]
+fn trusted_keys_require_both_the_length_and_the_alphabet() {
+    use maat_policy::valid_key;
+
+    assert!(valid_key(&format!("ed25519:{}", "09af".repeat(16))));
+    assert!(!valid_key(&format!("ed25519:{}", "a".repeat(63))));
+    assert!(!valid_key(&format!("ed25519:{}g", "a".repeat(63))));
+}
+
+#[test]
+fn resolved_policies_omit_only_default_isolation_and_signing() {
+    use maat_policy::ResolvedPolicy;
+
+    let defaults = resolve(&[layer("org.toml", ORG)], today()).unwrap();
+    let value = serde_json::to_value(&defaults).unwrap();
+    assert!(value.get("signing").is_none());
+    let spec = &value["plugins"]["architecture"]["spec"];
+    assert!(spec.is_object());
+    assert!(spec.get("isolation").is_none());
+    assert_eq!(
+        serde_json::from_value::<ResolvedPolicy>(value).unwrap(),
+        defaults
+    );
+
+    let mut explicit = defaults;
+    explicit.signing.required = true;
+    for plugin in explicit.plugins.values_mut() {
+        plugin.spec.isolation = maat_policy::Isolation::SandboxIfAvailable;
+    }
+    let value = serde_json::to_value(&explicit).unwrap();
+    assert_eq!(value["signing"]["required"], true);
+    assert_eq!(
+        value["plugins"]["architecture"]["spec"]["isolation"],
+        "sandbox_if_available"
+    );
+    assert_eq!(
+        serde_json::from_value::<ResolvedPolicy>(value).unwrap(),
+        explicit
+    );
+}
