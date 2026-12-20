@@ -646,3 +646,73 @@ proptest! {
         prop_assert_eq!(found, vec![]);
     }
 }
+
+#[test]
+fn quotes_lifetimes_and_comments_keep_distinct_boundaries() {
+    use maat_policy::expected::scan;
+
+    assert_eq!(
+        scan("<'abc, 'z'> &'q 'a' 'δ' 4").literals,
+        ["'z'", "'a'", "'δ'", "4"]
+    );
+    assert_eq!(scan("for 'life> 'β' 'label: (42)").literals, ["'β'", "42"]);
+    assert_eq!(scan("x = 'a").literals, Vec::<String>::new());
+    assert_eq!(
+        scan("12 / 3 + 5 / 2 // (99").literals,
+        ["12", "3", "5", "2"]
+    );
+    assert_eq!(scan("// 1").literals, Vec::<String>::new());
+    let quoted = scan(r#""\\" 9 ']' "a // (\"z" [ "end) // 12"#);
+    assert_eq!(
+        quoted.literals,
+        [r#""\\""#, "9", "']'", r#""a // (\"z""#, r#""end) // 12"#]
+    );
+    assert_eq!(quoted.depth, 1);
+}
+
+#[test]
+fn decimal_points_signs_and_identifiers_have_distinct_boundaries() {
+    use maat_policy::expected::scan;
+
+    assert_eq!(
+        scan("-12.25 + n-3 + (-1) / 2.").literals,
+        ["-12.25", "3", "-1", "2"]
+    );
+    assert_eq!(
+        scan("data.0 3.abs() 3.5e9 0xff_u32 true.0").literals,
+        ["3", "3.5e9", "0xff_u32", "true"]
+    );
+    assert_eq!(
+        scan("Δ4 _true true_ false1 None nil true").literals,
+        ["None", "nil", "true"]
+    );
+}
+
+#[test]
+fn moving_one_copy_does_not_mask_changes_to_duplicate_assertions() {
+    use maat_policy::expected::value_changes;
+
+    let same = "    assert_eq!(actual, 1);";
+    let changed = "    assert_eq!(actual, 2);";
+    let duplicate = diff(
+        "tests/a.rs",
+        FileStatus::Modified,
+        &[same, same],
+        &[same, changed],
+    );
+    let found = value_changes(&[&duplicate]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].before, ["1"]);
+    assert_eq!(found[0].after, ["2"]);
+}
+
+#[test]
+fn snapshot_directories_are_recognized_even_without_a_snapshot_extension() {
+    use maat_policy::expected::is_snapshot;
+
+    assert!(is_snapshot("__snapshots__/invoice.txt"));
+    assert!(is_snapshot(r"ui\__snapshots__\invoice.txt"));
+    assert!(is_snapshot("folder/invoice.AMBR"));
+    assert!(is_snapshot("invoice.SNAP"));
+    assert!(!is_snapshot("folder/old__snapshots__/invoice.txt"));
+}
